@@ -344,7 +344,8 @@ private struct RewriteView: View {
                 if store.isWorking { ProgressView().controlSize(.small) }
             }
             if isEditing {
-                TextEditor(text: Binding(get: { store.answer }, set: store.edit))
+                // A closure, not `store.edit`: Swift 6.3's compiler crashes passing a method as this setter.
+                TextEditor(text: Binding(get: { store.answer }, set: { store.edit($0) }))
                     .scrollContentBackground(.hidden)
                     .frame(height: 160)
             } else {
