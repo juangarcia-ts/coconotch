@@ -84,6 +84,22 @@ private func waitForPasteboardChange(since changeCount: Int, attempts: Int) asyn
     return NSPasteboard.general.changeCount != changeCount
 }
 
+/// Hands the fix over only when the app pastes, so the user's clipboard goes back after that, however slow the app.
+private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
+    let text: String
+
+    init(text: String) {
+        self.text = text
+    }
+
+    nonisolated func pasteboard(
+        _ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType
+    ) {
+        item.setString(text, forType: type)
+        Task { @MainActor in RewriteStore.shared.finishPaste() }
+    }
+}
+
 /// A structured reply stops preambles and answers; listing the mistakes first makes the model catch more of them.
 @available(macOS 26, *)
 @Generable private struct RewriteEdit {
@@ -104,8 +120,11 @@ private func waitForPasteboardChange(since changeCount: Int, attempts: Int) asyn
     private(set) var hasAccess = true
     private(set) var preset = getVisiblePresets()[0]
     private(set) var hasOpenRouterKey = getOpenRouterKey() != nil
-    /// True while the clipboard holds the selection, so the Clipboard widget skips it and a second press waits.
-    private(set) var isCapturing = false
+    /// True while the clipboard holds the selection, so a second press is ignored.
+    private var isCapturing = false
+    /// The user's clipboard while a fix waits there for ⌘V, with the change count of that write.
+    private var userClipboard: (items: [NSPasteboardItem], changeCount: Int)?
+    private var pasteProvider: PasteProvider?
     /// Each style's finished result for the current selection, so switching back to one doesn't ask the model again.
     private var results: [RewritePreset: String] = [:]
     private var task: Task<Void, Never>?
@@ -114,6 +133,9 @@ private func waitForPasteboardChange(since changeCount: Int, attempts: Int) asyn
         // Rewrite replaced Ask, whose saved chats nothing reads any more.
         try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "CocoNotch/Ask"))
     }
+
+    /// True while Rewrite has the clipboard for its own ⌘C or ⌘V, so the Clipboard widget leaves it alone.
+    var isUsingClipboard: Bool { isCapturing || userClipboard != nil }
 
     /// With an OpenRouter key, Rewrite works without Apple Intelligence, on any macOS.
     var isAvailable: Bool { hasOpenRouterKey || getRewriteUnavailableReason() == nil }
@@ -154,18 +176,18 @@ private func waitForPasteboardChange(since changeCount: Int, attempts: Int) asyn
         hasAccess = AXIsProcessTrusted()
         guard hasAccess, isAvailable else { return true }
         let pasteboard = NSPasteboard.general
-        let saved = savePasteboard()
+        // During a paste the clipboard holds the last fix; the user's own copy is the one held for it.
+        let isPasteUnderWay = userClipboard?.changeCount == pasteboard.changeCount
+        let saved = isPasteUnderWay ? userClipboard?.items ?? [] : savePasteboard()
+        userClipboard = nil
         let changeCount = pasteboard.changeCount
         isCapturing = true
         await pressCommandKey(CGKeyCode(kVK_ANSI_C))
         // Apps copy on their own run loop, so the clipboard changes a moment later, or never with nothing selected.
-        guard await waitForPasteboardChange(since: changeCount, attempts: 25) else {
+        guard await waitForPasteboardChange(since: changeCount, attempts: 50) else {
             failure = getRewriteFailureMessage(.noSelection)
-            // A slow app may still copy; its copy is skipped by the Clipboard widget and the user's goes back.
-            Task {
-                if await waitForPasteboardChange(since: changeCount, attempts: 75) { writeTransient(saved) }
-                isCapturing = false
-            }
+            if isPasteUnderWay { writeTransient(saved) }
+            isCapturing = false
             return true
         }
         let text = pasteboard.string(forType: .string)
@@ -203,18 +225,36 @@ private func waitForPasteboardChange(since changeCount: Int, attempts: Int) asyn
             return
         }
         let saved = savePasteboard()
+        let provider = PasteProvider(text: replacement)
         let item = NSPasteboardItem()
-        item.setString(replacement, forType: .string)
+        item.setDataProvider(provider, forTypes: [.string])
         writeTransient([item])
         let changeCount = NSPasteboard.general.changeCount
+        userClipboard = (saved, changeCount)
+        pasteProvider = provider
         Task {
             await pressCommandKey(CGKeyCode(kVK_ANSI_V))
-            // The app reads the clipboard when it handles ⌘V, so the user's copy goes back only after that.
-            try? await Task.sleep(for: .milliseconds(500))
-            // Anything copied in the meantime is newer than the saved copy, so it stays.
-            guard NSPasteboard.general.changeCount == changeCount else { return }
-            writeTransient(saved)
+            // A ⌘V that never arrives or an app that never reads it still gets the user's clipboard back.
+            try? await Task.sleep(for: .seconds(5))
+            restoreUserClipboard(ifUnchangedSince: changeCount)
         }
+    }
+
+    /// The app read the fix; a moment more lets an app that reads the clipboard twice get it both times.
+    fileprivate func finishPaste() {
+        guard let changeCount = userClipboard?.changeCount else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            restoreUserClipboard(ifUnchangedSince: changeCount)
+        }
+    }
+
+    /// Anything copied since the fix was written is newer than the user's held copy, so it stays.
+    private func restoreUserClipboard(ifUnchangedSince changeCount: Int) {
+        guard let userClipboard, userClipboard.changeCount == changeCount else { return }
+        self.userClipboard = nil
+        pasteProvider = nil
+        if NSPasteboard.general.changeCount == changeCount { writeTransient(userClipboard.items) }
     }
 
     /// Giving the keyboard back to the user's app closes the notch, as it does for any click elsewhere.

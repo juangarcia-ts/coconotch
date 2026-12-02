@@ -107,7 +107,7 @@ final class ClipboardStore {
         // The copy happened up to one poll ago, possibly in the app the user just left, so that app counts too.
         let possibleSources = [lastFrontmostBundleID, sourceBundleID].compactMap(\.self)
         lastFrontmostBundleID = sourceBundleID
-        guard !RewriteStore.shared.isCapturing, pasteboard.changeCount != lastChangeCount else { return }
+        guard !RewriteStore.shared.isUsingClipboard, pasteboard.changeCount != lastChangeCount else { return }
         lastChangeCount = pasteboard.changeCount
         let text = pasteboard.string(forType: .string)
         let kind = getClipboardCaptureKind(

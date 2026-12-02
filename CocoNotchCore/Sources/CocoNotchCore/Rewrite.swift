@@ -274,7 +274,8 @@ public func getOpenRouterModel(_ stored: String) -> String {
 public func makeOpenRouterRequest(text: String, instructions: String, model: String, key: String) -> URLRequest {
     var request = URLRequest(url: URL(string: "https://openrouter.ai/api/v1/chat/completions") ?? URL(filePath: "/"))
     request.httpMethod = "POST"
-    request.timeoutInterval = 30
+    // No byte arrives until the whole rewrite is done, so the wait grows with the text: about 25 tokens a second.
+    request.timeoutInterval = 30 + Double(text.count) / 100
     request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     // OpenRouter's app attribution, so its dashboard shows where the requests came from.

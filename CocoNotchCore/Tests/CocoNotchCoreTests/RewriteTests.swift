@@ -127,6 +127,14 @@ func offersSettingsOnlyWhenTheyHelp(reason: RewriteUnavailableReason, expected: 
     #expect(getOpenRouterModel(" openai/gpt-5.6-luna ") == "openai/gpt-5.6-luna")
 }
 
+@Test func waitsLongerForLongerText() {
+    let short = makeOpenRouterRequest(text: "hi", instructions: "", model: "m", key: "k")
+    let long = makeOpenRouterRequest(
+        text: String(repeating: "a", count: 20_000), instructions: "", model: "m", key: "k")
+    #expect(short.timeoutInterval < 31)
+    #expect(long.timeoutInterval == 230)
+}
+
 @Test func buildsOpenRouterRequest() throws {
     let request = makeOpenRouterRequest(text: "is you going?", instructions: "Fix it.", model: "m", key: "k")
     #expect(request.url?.absoluteString == "https://openrouter.ai/api/v1/chat/completions")
