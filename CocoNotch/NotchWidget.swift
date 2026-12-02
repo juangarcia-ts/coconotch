@@ -18,7 +18,8 @@ struct NotchWidget: Identifiable {
     // The default order; users can reorder and switch widgets off in Settings → Widgets. Home is always first, so
     // it isn't in this list.
     static let all: [NotchWidget] = [
-        .music, .meetings, .clipboard, .ask, .aiUsage, .timer, .weather, .timezones, .system, .shelf, .convert, .camera,
+        .music, .meetings, .clipboard, .rewrite, .aiUsage, .timer, .weather, .timezones, .system, .shelf, .convert,
+        .camera,
     ]
 
     static var summaryIDs: Set<String> {

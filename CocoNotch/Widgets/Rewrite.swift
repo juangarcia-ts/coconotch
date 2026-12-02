@@ -1,0 +1,563 @@
+import ApplicationServices
+import Carbon.HIToolbox
+import CocoNotchCore
+import FoundationModels
+import SwiftUI
+
+extension NotchWidget {
+    static let rewrite = NotchWidget(
+        id: "rewrite",
+        title: String(localized: "Rewrite"),
+        systemImage: "wand.and.stars",
+        makeView: {
+            // The check runs each time the tab opens, so turning Apple Intelligence on shows Rewrite right away.
+            if RewriteStore.shared.isAvailable {
+                AnyView(RewriteView())
+            } else {
+                AnyView(RewriteUnavailableView())
+            }
+        },
+        makeSettings: { AnyView(RewriteSettings()) }
+    )
+}
+
+private let hiddenPresetsKey = "rewrite.hiddenPresets"
+private let customNameKey = "rewrite.customName"
+private let customInstructionKey = "rewrite.customInstruction"
+private let openRouterModelKey = "rewrite.openRouterModel"
+private let fixesCapitalizationKey = "rewrite.fixesCapitalization"
+private let openRouterKeyService = "CocoNotch OpenRouter Key"
+private let transientPasteboardType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+
+private func getRewriteUnavailableReason() -> RewriteUnavailableReason? {
+    guard #available(macOS 26, *) else { return .olderSystem }
+    switch SystemLanguageModel.default.availability {
+    case .available: return nil
+    case .unavailable(let reason):
+        switch reason {
+        case .deviceNotEligible: return .deviceNotEligible
+        case .appleIntelligenceNotEnabled: return .appleIntelligenceOff
+        case .modelNotReady: return .modelNotReady
+        @unknown default: return .unknown
+        }
+    }
+}
+
+private func readSetting<Value>(_ key: String, default defaultValue: Value) -> Value {
+    UserDefaults.standard.object(forKey: key) as? Value ?? defaultValue
+}
+
+private func getOpenRouterKey() -> String? {
+    guard case .success(let data?) = readKeychainItem(service: openRouterKeyService) else { return nil }
+    return String(data: data, encoding: .utf8)
+}
+
+private func getVisiblePresets() -> [RewritePreset] {
+    getVisibleRewritePresets(
+        hiddenIDs: decodeIDSet(readSetting(hiddenPresetsKey, default: "")),
+        customInstruction: readSetting(customInstructionKey, default: ""))
+}
+
+/// A copy of everything on the clipboard, so borrowing it for ⌘C and ⌘V leaves the user's copy as it was.
+private func savePasteboard() -> [NSPasteboardItem] {
+    (NSPasteboard.general.pasteboardItems ?? []).map { item in
+        let copy = NSPasteboardItem()
+        for type in item.types {
+            if let data = item.data(forType: type) { copy.setData(data, forType: type) }
+        }
+        return copy
+    }
+}
+
+/// Marked transient, so the Clipboard widget and other clipboard managers don't record Rewrite's own writes.
+private func writeTransient(_ items: [NSPasteboardItem]) {
+    items.first?.setData(Data(), forType: transientPasteboardType)
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.writeObjects(items)
+}
+
+/// A structured reply keeps the model from adding preambles or answering the text; naming the mistakes before
+/// writing the fix makes it catch more of them.
+@available(macOS 26, *)
+@Generable private struct RewriteEdit {
+    @Guide(description: "Each mistake or change, such as \"we was → we were\"; empty when there is none")
+    var changes: [String]
+    @Guide(description: "The whole text with the edit applied, and nothing else")
+    var text: String
+}
+
+/// Lives for the whole app run, so the fix survives the notch closing until it's used or replaced.
+@Observable final class RewriteStore {
+    static let shared = RewriteStore()
+    /// The selection being fixed; nil until the shortcut copies one.
+    private(set) var original: String?
+    private(set) var answer = ""
+    private(set) var failure: String?
+    private(set) var isWorking = false
+    private(set) var needsAccess = false
+    private(set) var preset = getVisiblePresets()[0]
+    private(set) var hasOpenRouterKey = getOpenRouterKey() != nil
+    /// Each style's finished result for the current selection, so switching back to one doesn't ask the model again.
+    private var results: [RewritePreset: String] = [:]
+    private var task: Task<Void, Never>?
+
+    init() {
+        // Rewrite replaced Ask, whose saved chats nothing reads any more.
+        try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "CocoNotch/Ask"))
+    }
+
+    /// With an OpenRouter key, Rewrite works without Apple Intelligence, on any macOS.
+    var isAvailable: Bool { hasOpenRouterKey || getRewriteUnavailableReason() == nil }
+
+    func saveOpenRouterKey(_ key: String) {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        hasOpenRouterKey = writeKeychainItem(Data(key.utf8), service: openRouterKeyService)
+    }
+
+    func removeOpenRouterKey() {
+        deleteKeychainItem(service: openRouterKeyService)
+        hasOpenRouterKey = false
+    }
+
+    var replacement: String? {
+        guard original != nil, !isWorking, failure == nil, !answer.isEmpty else { return nil }
+        return answer
+    }
+
+    /// The user's own edit of the result, kept for this style like a model's answer.
+    func edit(_ text: String) {
+        guard !isWorking else { return }
+        answer = text
+        results[preset] = text
+    }
+
+    /// Copies the selection in the frontmost app with ⌘C, then puts the user's clipboard back.
+    func capture() async {
+        task?.cancel()
+        original = nil
+        answer = ""
+        failure = nil
+        isWorking = false
+        results = [:]
+        needsAccess = !AXIsProcessTrusted()
+        guard !needsAccess, isAvailable else { return }
+        let pasteboard = NSPasteboard.general
+        let saved = savePasteboard()
+        let changeCount = pasteboard.changeCount
+        await pressCommandKey(CGKeyCode(kVK_ANSI_C))
+        // Apps copy on their own run loop, so the clipboard changes a moment later, or never with nothing selected.
+        // ponytail: the Clipboard widget can record the selection if it polls inside this window.
+        for _ in 0..<25 where pasteboard.changeCount == changeCount {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        guard pasteboard.changeCount != changeCount else {
+            failure = getRewriteFailureMessage(.noSelection)
+            return
+        }
+        let text = pasteboard.string(forType: .string)
+        writeTransient(saved)
+        if let problem = getRewriteSelectionProblem(text) {
+            failure = getRewriteFailureMessage(problem)
+            return
+        }
+        original = text
+        preset = getVisiblePresets()[0]
+        run()
+    }
+
+    func select(_ preset: RewritePreset) {
+        self.preset = preset
+        run()
+    }
+
+    func selectNext() {
+        select(getNextRewritePreset(after: preset, in: getVisiblePresets()))
+    }
+
+    /// Pastes the fix over the selection, or only copies it, then forgets it so the tab is ready for the next one.
+    func apply(pastes: Bool) {
+        guard let replacement else { return }
+        original = nil
+        answer = ""
+        results = [:]
+        guard pastes else {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(replacement, forType: .string)
+            close()
+            return
+        }
+        let saved = savePasteboard()
+        let item = NSPasteboardItem()
+        item.setString(replacement, forType: .string)
+        writeTransient([item])
+        Task {
+            await pressCommandKey(CGKeyCode(kVK_ANSI_V))
+            // The app reads the clipboard when it handles ⌘V, so the user's copy goes back only after that.
+            try? await Task.sleep(for: .milliseconds(500))
+            writeTransient(saved)
+        }
+    }
+
+    /// Giving the keyboard back to the user's app closes the notch, as it does for any click elsewhere.
+    func close() {
+        (NSApp.keyWindow as? NotchPanel)?.returnKeyFocus()
+    }
+
+    private func run() {
+        guard let original else { return }
+        task?.cancel()
+        failure = nil
+        if let result = results[preset] {
+            answer = result
+            isWorking = false
+            return
+        }
+        answer = ""
+        isWorking = true
+        let preset = preset
+        let fixesCapitalization = readSetting(fixesCapitalizationKey, default: false)
+        let instructions = makeRewriteInstructions(
+            preset, customInstruction: readSetting(customInstructionKey, default: ""),
+            fixesCapitalization: fixesCapitalization)
+        task = Task {
+            do {
+                if let key = getOpenRouterKey() {
+                    let reply = try await askOpenRouter(original, instructions: instructions, key: key)
+                    guard !Task.isCancelled else { return }
+                    answer = getRewriteReplacement(reply, original: original)
+                } else if #available(macOS 26, *) {
+                    try await askAppleIntelligence(original, instructions: instructions)
+                }
+            } catch let failure as RewriteFailure {
+                setFailure(failure)
+            } catch {
+                setFailure(.other(error.localizedDescription))
+            }
+            guard !Task.isCancelled else { return }
+            if preset == .proofread, !fixesCapitalization { answer = keepRewriteCase(answer, original: original) }
+            if failure == nil { results[preset] = answer }
+            isWorking = false
+        }
+    }
+
+    private func askOpenRouter(_ text: String, instructions: String, key: String) async throws -> String {
+        let request = makeOpenRouterRequest(
+            text: text, instructions: instructions,
+            model: getOpenRouterModel(readSetting(openRouterModelKey, default: "")), key: key)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        return try getOpenRouterReply(data, statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0).get()
+    }
+
+    /// One paragraph at a time, as the model drops line breaks; blank lines are kept as they are.
+    @available(macOS 26, *)
+    private func askAppleIntelligence(_ text: String, instructions: String) async throws {
+        var lines: [String] = []
+        do {
+            for line in text.components(separatedBy: "\n") {
+                if line.allSatisfy(\.isWhitespace) {
+                    lines.append(line)
+                    continue
+                }
+                let session = LanguageModelSession(instructions: instructions)
+                var fixed = ""
+                // Greedy, so fixing the same text twice gives the same result.
+                for try await snapshot in session.streamResponse(
+                    to: makeRewritePrompt(line), generating: RewriteEdit.self,
+                    options: GenerationOptions(samplingMode: .greedy)
+                ) {
+                    guard !Task.isCancelled else { return }
+                    fixed = snapshot.content.text ?? ""
+                    answer = (lines + [fixed]).joined(separator: "\n")
+                }
+                lines.append(getRewriteReplacement(fixed, original: line))
+            }
+        } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
+            throw RewriteFailure.tooLong
+        } catch LanguageModelSession.GenerationError.guardrailViolation {
+            throw RewriteFailure.guardrail
+        } catch LanguageModelSession.GenerationError.unsupportedLanguageOrLocale {
+            throw RewriteFailure.unsupportedLanguage
+        }
+        answer = lines.joined(separator: "\n")
+    }
+
+    private func setFailure(_ failure: RewriteFailure) {
+        guard !Task.isCancelled else { return }
+        self.failure = getRewriteFailureMessage(failure)
+    }
+}
+
+private struct RewriteView: View {
+    private var store = RewriteStore.shared
+    @AppStorage(hiddenPresetsKey) private var storedHiddenPresets = ""
+    @AppStorage(customNameKey) private var customName = ""
+    @AppStorage(customInstructionKey) private var customInstruction = ""
+    @FocusState private var isFocused: Bool
+    @State private var isEditing = false
+
+    var body: some View {
+        if store.needsAccess {
+            WidgetPrompt(
+                systemImage: "hand.raised",
+                message: String(
+                    localized:
+                        "Rewrite copies your selection and pastes the result for you, which needs Accessibility access. Allow CocoNotch, then press the shortcut again."
+                )
+            ) {
+                Button("Open Accessibility Settings", action: openAccessibilitySettings)
+            }
+        } else if let original = store.original {
+            result(original)
+        } else {
+            WidgetPrompt(
+                systemImage: NotchWidget.rewrite.systemImage,
+                message: store.failure
+                    ?? String(
+                        localized:
+                            "Select text in any app, then press your Rewrite shortcut to proofread or rewrite it here.")
+            ) {
+                HotKeyRecorder(storageKey: getWidgetHotKeyKey(widgetID: NotchWidget.rewrite.id))
+            }
+        }
+    }
+
+    private func result(_ original: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(
+                    getVisibleRewritePresets(
+                        hiddenIDs: decodeIDSet(storedHiddenPresets), customInstruction: customInstruction),
+                    id: \.self
+                ) { preset in
+                    Button(getRewritePresetTitle(preset, customName: customName)) { store.select(preset) }
+                        .buttonStyle(.plain)
+                        .modifier(RewritePill(isSelected: preset == store.preset))
+                }
+                Spacer()
+                if store.isWorking { ProgressView().controlSize(.small) }
+            }
+            if isEditing {
+                TextEditor(text: Binding(get: { store.answer }, set: store.edit))
+                    .scrollContentBackground(.hidden)
+                    .frame(height: 160)
+            } else {
+                ScrollView {
+                    answer(original)
+                        .lineSpacing(2)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollIndicators(.never)
+                .frame(height: 160)
+            }
+            HStack {
+                Text(isEditing ? "Esc stops editing" : "Return replaces · Tab switches style · Esc cancels")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(isEditing ? "Done" : "Edit") { isEditing.toggle() }
+                    .disabled(store.replacement == nil)
+                Button("Copy") { store.apply(pastes: false) }
+                    .disabled(store.replacement == nil)
+                // Off while editing, so Return adds a line instead of replacing.
+                Button("Replace") { store.apply(pastes: true) }
+                    .keyboardShortcut(isEditing ? nil : .defaultAction)
+                    .disabled(store.replacement == nil)
+            }
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($isFocused)
+        .onKeyPress(.tab) {
+            guard !isEditing else { return .ignored }
+            store.selectNext()
+            return .handled
+        }
+        .onKeyPress(.escape) {
+            if isEditing {
+                isEditing = false
+            } else {
+                store.close()
+            }
+            return .handled
+        }
+        .onAppear { isFocused = true }
+        // A new selection or style starts from the model's result, not the editor.
+        .onChange(of: store.original) { isEditing = false }
+        .onChange(of: store.preset) { isEditing = false }
+    }
+
+    @ViewBuilder private func answer(_ original: String) -> some View {
+        if let failure = store.failure {
+            Text(failure).foregroundStyle(.orange)
+        } else if store.answer.isEmpty {
+            Text("Rewriting…").foregroundStyle(.secondary)
+        } else if store.preset.showsChanges, let replacement = store.replacement {
+            Text(makeChangesText(getRewriteChanges(from: original, to: replacement)))
+        } else {
+            Text(store.answer)
+        }
+    }
+}
+
+private func makeChangesText(_ changes: [RewriteChange]) -> AttributedString {
+    changes.indices.reduce(into: AttributedString()) { text, index in
+        var piece = AttributedString(changes[index].text)
+        switch changes[index].kind {
+        case .same: break
+        case .removed:
+            piece.strikethroughStyle = .single
+            piece.foregroundColor = .red.opacity(0.8)
+            // A word and its replacement would otherwise run together, as "isAre".
+            if index + 1 < changes.count, changes[index + 1].kind == .added { piece += AttributedString(" ") }
+        case .added: piece.foregroundColor = .green
+        }
+        text += piece
+    }
+}
+
+private struct RewritePill: ViewModifier {
+    let isSelected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .foregroundStyle(isSelected ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+            .background(isSelected ? Color.primary : Color.primary.opacity(0.07), in: Capsule())
+            .contentShape(Capsule())
+    }
+}
+
+private let appleIntelligenceSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")
+
+private struct RewriteUnavailableView: View {
+    var body: some View {
+        let reason = getRewriteUnavailableReason() ?? .unknown
+        WidgetPrompt(systemImage: NotchWidget.rewrite.systemImage, message: getRewriteUnavailableMessage(reason)) {
+            if canEnableRewriteInSettings(reason), let appleIntelligenceSettingsURL {
+                Button("Open System Settings") { NSWorkspace.shared.open(appleIntelligenceSettingsURL) }
+            }
+        }
+    }
+}
+
+private struct RewriteSettings: View {
+    private var store = RewriteStore.shared
+    @AppStorage(hiddenPresetsKey) private var storedHiddenPresets = ""
+    @AppStorage(customNameKey) private var customName = ""
+    @AppStorage(customInstructionKey) private var customInstruction = ""
+    @AppStorage(openRouterModelKey) private var openRouterModel = ""
+    @AppStorage(fixesCapitalizationKey) private var fixesCapitalization = false
+    @State private var draftKey = ""
+
+    var body: some View {
+        Form {
+            if !store.isAvailable, let reason = getRewriteUnavailableReason() {
+                Section("Unavailable") {
+                    Text(getRewriteUnavailableMessage(reason))
+                    Text("Add an OpenRouter key below to use Rewrite without Apple Intelligence.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                LabeledContent("Shortcut") {
+                    HotKeyRecorder(storageKey: getWidgetHotKeyKey(widgetID: NotchWidget.rewrite.id))
+                }
+                // Access can change in System Settings at any time, so the status re-checks while shown.
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    if AXIsProcessTrusted() {
+                        Label("Accessibility access is on.", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        HStack {
+                            Text("Rewrite sends ⌘C and ⌘V to the app you're in, which needs Accessibility access.")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Open Accessibility Settings", action: openAccessibilitySettings)
+                        }
+                    }
+                }
+                .font(.caption)
+            } footer: {
+                Text(
+                    """
+                    Select text in any app and press the shortcut. Rewrite proofreads or restyles it, and Return pastes the result \
+                    over your selection. Your clipboard is put back afterwards.
+                    """
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent("API key") {
+                    if store.hasOpenRouterKey {
+                        Button("Remove Key", role: .destructive, action: store.removeOpenRouterKey)
+                    } else {
+                        HStack {
+                            SecureField("API key", text: $draftKey, prompt: Text("sk-or-…"))
+                                .labelsHidden()
+                                .onSubmit(saveKey)
+                            Button("Save", action: saveKey)
+                                .disabled(draftKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                    }
+                }
+                TextField("Model", text: $openRouterModel, prompt: Text(defaultOpenRouterModel))
+            } header: {
+                Text("OpenRouter")
+            } footer: {
+                Text(
+                    """
+                    Optional. Without a key, Rewrite uses Apple Intelligence on this Mac and nothing is sent online. With \
+                    one, the text you rewrite goes to OpenRouter and the model you name, which corrects grammar far more \
+                    reliably. The key is kept in your Keychain. [Get a key](https://openrouter.ai/keys) · \
+                    [Browse models](https://openrouter.ai/models)
+                    """
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Section("Styles") {
+                ForEach(RewritePreset.allCases.filter { $0 != .custom }, id: \.self) { preset in
+                    Toggle(getRewritePresetTitle(preset, customName: ""), isOn: makeVisibilityBinding(for: preset))
+                }
+                Toggle("Fix capitalization when proofreading", isOn: $fixesCapitalization)
+            }
+            Section {
+                TextField("Name", text: $customName, prompt: Text("Pirate"))
+                TextField(
+                    "Instruction", text: $customInstruction, prompt: Text("Rewrite it the way a pirate would say it."),
+                    axis: .vertical)
+            } header: {
+                Text("Your own style")
+            } footer: {
+                Text("Shown after the others once it has an instruction.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func saveKey() {
+        store.saveOpenRouterKey(draftKey)
+        draftKey = ""
+    }
+
+    private func makeVisibilityBinding(for preset: RewritePreset) -> Binding<Bool> {
+        Binding(
+            get: { !decodeIDSet(storedHiddenPresets).contains(preset.rawValue) },
+            set: { isVisible in
+                var hiddenIDs = decodeIDSet(storedHiddenPresets)
+                if isVisible {
+                    hiddenIDs.remove(preset.rawValue)
+                } else {
+                    hiddenIDs.insert(preset.rawValue)
+                }
+                storedHiddenPresets = encodeIDSet(hiddenIDs)
+            })
+    }
+}

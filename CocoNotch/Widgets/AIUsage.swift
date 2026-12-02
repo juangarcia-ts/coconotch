@@ -142,34 +142,16 @@ nonisolated private func activateAccount(_ account: SavedAccount) -> Bool {
     return true
 }
 
-// CocoNotch's own item, so it goes through the Security framework: no line limit, and no process to see the value.
-nonisolated private func makeSavedAccountsQuery() -> [String: Any] {
-    [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: savedAccountsService,
-        kSecAttrAccount as String: NSUserName(),
-    ]
-}
-
 /// nil when the list can't be read, so a locked Keychain is never taken for an empty list and overwritten.
 nonisolated private func readSavedAccounts() -> [SavedAccount]? {
-    var query = makeSavedAccountsQuery()
-    query[kSecReturnData as String] = true
-    var result: AnyObject?
-    let status = SecItemCopyMatching(query as CFDictionary, &result)
-    if status == errSecItemNotFound { return [] }
-    guard status == errSecSuccess, let data = result as? Data else { return nil }
+    guard case .success(let data) = readKeychainItem(service: savedAccountsService) else { return nil }
+    guard let data else { return [] }
     return try? JSONDecoder().decode([SavedAccount].self, from: data)
 }
 
 nonisolated private func writeSavedAccounts(_ accounts: [SavedAccount]) -> Bool {
     guard let data = try? JSONEncoder().encode(accounts) else { return false }
-    let query = makeSavedAccountsQuery()
-    let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-    guard status == errSecItemNotFound else { return status == errSecSuccess }
-    var item = query
-    item[kSecValueData as String] = data
-    return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    return writeKeychainItem(data, service: savedAccountsService)
 }
 
 private struct AccountSnapshot: Sendable {

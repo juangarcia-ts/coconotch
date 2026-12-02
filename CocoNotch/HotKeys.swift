@@ -78,6 +78,14 @@ final class HotKeyCenter {
 
     private func press(_ id: UInt32) {
         guard let action = actions[id] else { return }
+        // Rewrite copies the selection first, while the user's app still has the keyboard.
+        if action == NotchWidget.rewrite.id {
+            Task {
+                await RewriteStore.shared.capture()
+                NotificationCenter.default.post(name: .hotKeyPressed, object: action)
+            }
+            return
+        }
         NotificationCenter.default.post(name: .hotKeyPressed, object: action)
     }
 }

@@ -1,4 +1,5 @@
 import ApplicationServices
+import Carbon.HIToolbox
 import CocoNotchCore
 import CryptoKit
 import ImageIO
@@ -238,23 +239,24 @@ nonisolated private func saveImage(png: Data?, tiff: Data?, in directory: URL) -
     return fileName
 }
 
-/// Sends ⌘V to the app the user was in. The notch panel never activates CocoNotch, but a click can make it the key
-/// window, so the other app gets keyboard focus back first.
 private func pasteIntoFrontmostApp() {
+    Task { await pressCommandKey(CGKeyCode(kVK_ANSI_V)) }
+}
+
+/// Sends ⌘ and a key to the app the user was in. The notch panel never activates CocoNotch, but a click can make it
+/// the key window, so the other app gets keyboard focus back first.
+func pressCommandKey(_ keyCode: CGKeyCode) async {
     (NSApp.keyWindow as? NotchPanel)?.returnKeyFocus()
-    Task {
-        try? await Task.sleep(for: .milliseconds(100))
-        let source = CGEventSource(stateID: .combinedSessionState)
-        let vKey: CGKeyCode = 0x09
-        for isDown in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: isDown)
-            event?.flags = .maskCommand
-            event?.post(tap: .cgAnnotatedSessionEventTap)
-        }
+    try? await Task.sleep(for: .milliseconds(100))
+    let source = CGEventSource(stateID: .combinedSessionState)
+    for isDown in [true, false] {
+        let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: isDown)
+        event?.flags = .maskCommand
+        event?.post(tap: .cgAnnotatedSessionEventTap)
     }
 }
 
-private func openAccessibilitySettings() {
+func openAccessibilitySettings() {
     // Prompting also adds CocoNotch to the Accessibility list, so the user only has to switch it on.
     AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     if let accessibilitySettingsURL { NSWorkspace.shared.open(accessibilitySettingsURL) }

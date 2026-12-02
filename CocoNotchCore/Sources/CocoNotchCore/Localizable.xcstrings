@@ -1299,54 +1299,54 @@
         }
       }
     },
-    "Apple Intelligence is still downloading. Ask shows up in the notch once it's ready.": {
+    "Apple Intelligence is still downloading. Rewrite works once it's ready.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence wird noch geladen. Fragen erscheint in der Notch, sobald es bereit ist."
+            "value": "Apple Intelligence wird noch geladen. Umschreiben funktioniert, sobald es bereit ist."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence aún se está descargando. Preguntar aparecerá en el notch cuando esté listo."
+            "value": "Apple Intelligence aún se está descargando. Reescribir funcionará cuando esté listo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence est encore en cours de téléchargement. Demander apparaîtra dans l'encoche une fois prêt."
+            "value": "Apple Intelligence est encore en cours de téléchargement. Réécrire fonctionnera dès qu'il sera prêt."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence è ancora in download. Chiedi appare nel notch quando è pronto."
+            "value": "Apple Intelligence è ancora in download. Riscrivi funzionerà appena sarà pronto."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence はダウンロード中です。準備ができると質問がノッチに表示されます。"
+            "value": "Apple Intelligence はまだダウンロード中です。準備ができると書き直しを使えます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence를 아직 다운로드하고 있습니다. 준비되면 질문이 노치에 나타납니다."
+            "value": "Apple Intelligence를 아직 다운로드하는 중입니다. 준비되면 다시 쓰기를 사용할 수 있습니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Apple Intelligence ainda está sendo baixado. O Perguntar aparece no notch quando estiver pronto."
+            "value": "O Apple Intelligence ainda está sendo baixado. Reescrever funcionará quando estiver pronto."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple 智能仍在下载。准备就绪后，提问会出现在刘海中。"
+            "value": "Apple 智能仍在下载。准备就绪后即可使用改写。"
           }
         }
       }
@@ -1403,54 +1403,54 @@
         }
       }
     },
-    "Apple Intelligence won't answer that. Try asking another way.": {
+    "Apple Intelligence won't edit this text.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Darauf antwortet Apple Intelligence nicht. Versuch es anders zu formulieren."
+            "value": "Apple Intelligence bearbeitet diesen Text nicht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence no responderá a eso. Prueba a preguntarlo de otra forma."
+            "value": "Apple Intelligence no editará este texto."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence ne répondra pas à cela. Essayez de formuler autrement."
+            "value": "Apple Intelligence ne modifiera pas ce texte."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence non risponderà. Prova a chiedere in un altro modo."
+            "value": "Apple Intelligence non modificherà questo testo."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence はその質問に答えられません。別の聞き方を試してください。"
+            "value": "Apple Intelligence はこのテキストを編集しません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence가 그 질문에는 답하지 않습니다. 다르게 질문해 보세요."
+            "value": "Apple Intelligence가 이 텍스트를 편집하지 않습니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Apple Intelligence não vai responder a isso. Tente perguntar de outro jeito."
+            "value": "O Apple Intelligence não vai editar este texto."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple 智能不会回答这个问题。请换一种问法。"
+            "value": "Apple 智能不会编辑这段文本。"
           }
         }
       }
@@ -1503,58 +1503,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "截至 %@"
-          }
-        }
-      }
-    },
-    "Ask needs macOS 26 or later with Apple Intelligence.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fragen braucht macOS 26 oder neuer mit Apple Intelligence."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preguntar requiere macOS 26 o posterior con Apple Intelligence."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demander nécessite macOS 26 ou ultérieur avec Apple Intelligence."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chiedi richiede macOS 26 o successivo con Apple Intelligence."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "質問には Apple Intelligence に対応した macOS 26 以降が必要です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "질문을 사용하려면 Apple Intelligence가 있는 macOS 26 이상이 필요합니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Perguntar requer macOS 26 ou posterior com Apple Intelligence."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提问需要配备 Apple 智能的 macOS 26 或更高版本。"
           }
         }
       }
@@ -2383,6 +2331,58 @@
         }
       }
     },
+    "Custom": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigener"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personnalisé"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizzato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタム"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용자 설정"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizado"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定"
+          }
+        }
+      }
+    },
     "Dimensions": {
       "localizations": {
         "de": {
@@ -2643,6 +2643,58 @@
         }
       }
     },
+    "Formal": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Förmlich"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formel"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォーマル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "격식체"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正式"
+          }
+        }
+      }
+    },
     "Freezing drizzle": {
       "localizations": {
         "de": {
@@ -2743,6 +2795,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "冻雨"
+          }
+        }
+      }
+    },
+    "Friendly": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freundlich"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cercano"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amical"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amichevole"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "親しみやすく"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "친근하게"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amigável"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "友好"
           }
         }
       }
@@ -3579,6 +3683,58 @@
         }
       }
     },
+    "Nothing was selected. Select text in any app, then press the shortcut.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es war nichts markiert. Markiere Text in einer beliebigen App und drücke dann den Kurzbefehl."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No había nada seleccionado. Selecciona texto en cualquier app y pulsa el atajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n'était sélectionné. Sélectionnez du texte dans n'importe quelle app, puis appuyez sur le raccourci."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non era selezionato nulla. Seleziona del testo in qualsiasi app, poi premi l'abbreviazione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "何も選択されていませんでした。任意のアプリでテキストを選択してから、ショートカットを押してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택된 것이 없습니다. 아무 앱에서나 텍스트를 선택한 다음 단축키를 누르세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada estava selecionado. Selecione um texto em qualquer app e pressione o atalho."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有选中任何内容。请在任意 App 中选择文本，然后按下快捷键。"
+          }
+        }
+      }
+    },
     "Now": {
       "localizations": {
         "de": {
@@ -3731,6 +3887,110 @@
           "stringUnit": {
             "state": "translated",
             "value": "已接通电源"
+          }
+        }
+      }
+    },
+    "OpenRouter didn't accept your API key. Check it in Settings → Widgets → Rewrite.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter hat deinen API-Schlüssel nicht akzeptiert. Prüfe ihn unter Einstellungen → Widgets → Umschreiben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter no aceptó tu clave de API. Revísala en Ajustes → Widgets → Reescribir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter n'a pas accepté votre clé d'API. Vérifiez-la dans Réglages → Widgets → Réécrire."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter non ha accettato la tua chiave API. Controllala in Impostazioni → Widget → Riscrivi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter が API キーを受け付けませんでした。設定 → ウィジェット → 書き直し で確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter가 API 키를 받아들이지 않았습니다. 설정 → 위젯 → 다시 쓰기에서 확인하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O OpenRouter não aceitou sua chave de API. Confira em Ajustes → Widgets → Reescrever."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter 未接受你的 API 密钥。请在“设置”→“小组件”→“改写”中检查。"
+          }
+        }
+      }
+    },
+    "OpenRouter: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: %@"
           }
         }
       }
@@ -3939,6 +4199,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "随处可播放"
+          }
+        }
+      }
+    },
+    "Proofread": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Korrekturlesen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relire"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correggi bozza"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "校正"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "교정"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "校对"
           }
         }
       }
@@ -4203,6 +4515,58 @@
         }
       }
     },
+    "Rewrite needs macOS 26 or later with Apple Intelligence.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umschreiben braucht macOS 26 oder neuer mit Apple Intelligence."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reescribir necesita macOS 26 o posterior con Apple Intelligence."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réécrire nécessite macOS 26 ou version ultérieure avec Apple Intelligence."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riscrivi richiede macOS 26 o versioni successive con Apple Intelligence."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き直しには Apple Intelligence に対応した macOS 26 以降が必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 쓰기를 사용하려면 Apple Intelligence가 있는 macOS 26 이상이 필요합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reescrever precisa do macOS 26 ou posterior com o Apple Intelligence."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改写需要 macOS 26 或更高版本并支持 Apple 智能。"
+          }
+        }
+      }
+    },
     "Search for a city to see its weather.": {
       "localizations": {
         "de": {
@@ -4459,6 +4823,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "暂存架 %lld"
+          }
+        }
+      }
+    },
+    "Shorter": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kürzer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más corto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus court"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Più breve"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "短く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "더 짧게"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais curto"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更简短"
           }
         }
       }
@@ -5035,54 +5451,54 @@
         }
       }
     },
-    "The chat got too long, so a new one was started.": {
+    "That's more text than Apple Intelligence can edit at once. Select a few paragraphs at a time.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Chat wurde zu lang, deshalb wurde ein neuer begonnen."
+            "value": "Das ist mehr Text, als Apple Intelligence auf einmal bearbeiten kann. Markiere jeweils nur ein paar Absätze."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El chat era demasiado largo, así que se empezó uno nuevo."
+            "value": "Es más texto del que Apple Intelligence puede editar de una vez. Selecciona unos pocos párrafos cada vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La discussion est devenue trop longue ; une nouvelle a été commencée."
+            "value": "C'est plus de texte qu'Apple Intelligence ne peut en modifier d'un coup. Sélectionnez quelques paragraphes à la fois."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La chat è diventata troppo lunga, quindi ne è stata avviata una nuova."
+            "value": "È più testo di quanto Apple Intelligence possa modificare in una volta. Seleziona pochi paragrafi alla volta."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "チャットが長くなりすぎたため、新しいチャットを開始しました。"
+            "value": "Apple Intelligence が一度に編集できる量を超えています。数段落ずつ選択してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "대화가 너무 길어져 새 대화를 시작했습니다."
+            "value": "Apple Intelligence가 한 번에 편집할 수 있는 양보다 많습니다. 몇 문단씩 선택하세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O chat ficou longo demais, então um novo foi iniciado."
+            "value": "É mais texto do que o Apple Intelligence consegue editar de uma vez. Selecione alguns parágrafos por vez."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "聊天过长，因此已开始新的聊天。"
+            "value": "文本超出了 Apple 智能一次能编辑的长度。请每次选择几段。"
           }
         }
       }
@@ -5139,54 +5555,54 @@
         }
       }
     },
-    "This Mac can't run Apple Intelligence, so Ask isn't available.": {
+    "This Mac can't run Apple Intelligence, so Rewrite isn't available.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Mac unterstützt Apple Intelligence nicht, daher ist Fragen nicht verfügbar."
+            "value": "Dieser Mac unterstützt Apple Intelligence nicht, daher ist Umschreiben nicht verfügbar."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este Mac no puede usar Apple Intelligence, así que Preguntar no está disponible."
+            "value": "Este Mac no puede usar Apple Intelligence, así que Reescribir no está disponible."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce Mac ne peut pas exécuter Apple Intelligence : Demander n'est pas disponible."
+            "value": "Ce Mac ne peut pas exécuter Apple Intelligence, donc Réécrire n'est pas disponible."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo Mac non può eseguire Apple Intelligence, quindi Chiedi non è disponibile."
+            "value": "Questo Mac non supporta Apple Intelligence, quindi Riscrivi non è disponibile."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この Mac では Apple Intelligence を使用できないため、質問は利用できません。"
+            "value": "この Mac では Apple Intelligence を利用できないため、書き直しは使用できません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 Mac에서는 Apple Intelligence를 실행할 수 없어 질문을 사용할 수 없습니다."
+            "value": "이 Mac에서는 Apple Intelligence를 실행할 수 없어 다시 쓰기를 사용할 수 없습니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este Mac não pode executar o Apple Intelligence, então o Perguntar não está disponível."
+            "value": "Este Mac não pode usar o Apple Intelligence, então Reescrever não está disponível."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这台 Mac 无法运行 Apple 智能，因此提问不可用。"
+            "value": "这台 Mac 无法运行 Apple 智能，因此无法使用改写。"
           }
         }
       }
@@ -5399,54 +5815,54 @@
         }
       }
     },
-    "Turn on Apple Intelligence in System Settings → Apple Intelligence & Siri to use Ask.": {
+    "Turn on Apple Intelligence in System Settings → Apple Intelligence & Siri to use Rewrite.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aktiviere Apple Intelligence in Systemeinstellungen → Apple Intelligence & Siri, um Fragen zu nutzen."
+            "value": "Aktiviere Apple Intelligence unter Systemeinstellungen → Apple Intelligence & Siri, um Umschreiben zu verwenden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activa Apple Intelligence en Ajustes del Sistema → Apple Intelligence y Siri para usar Preguntar."
+            "value": "Activa Apple Intelligence en Ajustes del Sistema → Apple Intelligence y Siri para usar Reescribir."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activez Apple Intelligence dans Réglages Système → Apple Intelligence et Siri pour utiliser Demander."
+            "value": "Activez Apple Intelligence dans Réglages Système → Apple Intelligence et Siri pour utiliser Réécrire."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attiva Apple Intelligence in Impostazioni di Sistema → Apple Intelligence e Siri per usare Chiedi."
+            "value": "Attiva Apple Intelligence in Impostazioni di Sistema → Apple Intelligence e Siri per usare Riscrivi."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "質問を使うには、システム設定 → Apple Intelligence と Siri で Apple Intelligence をオンにしてください。"
+            "value": "書き直しを使うには、システム設定 → Apple Intelligence と Siri で Apple Intelligence をオンにしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "질문을 사용하려면 시스템 설정 → Apple Intelligence 및 Siri에서 Apple Intelligence를 켜세요."
+            "value": "다시 쓰기를 사용하려면 시스템 설정 → Apple Intelligence 및 Siri에서 Apple Intelligence를 켜세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ative o Apple Intelligence em Ajustes do Sistema → Apple Intelligence e Siri para usar o Perguntar."
+            "value": "Ative o Apple Intelligence em Ajustes do Sistema → Apple Intelligence e Siri para usar Reescrever."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "若要使用提问，请在“系统设置”→“Apple 智能与 Siri”中打开 Apple 智能。"
+            "value": "要使用改写，请在“系统设置”→“Apple 智能与 Siri”中打开 Apple 智能。"
           }
         }
       }
@@ -5967,6 +6383,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的 Claude Code 登录已过期。请打开一次 Claude Code 以刷新，然后重试。"
+          }
+        }
+      }
+    },
+    "Your OpenRouter account is out of credits.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein OpenRouter-Konto hat kein Guthaben mehr."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu cuenta de OpenRouter se ha quedado sin créditos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre compte OpenRouter n'a plus de crédits."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo account OpenRouter ha esaurito i crediti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter アカウントのクレジットがなくなりました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter 계정의 크레딧이 모두 소진되었습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua conta do OpenRouter está sem créditos."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 OpenRouter 账户余额已用完。"
           }
         }
       }
