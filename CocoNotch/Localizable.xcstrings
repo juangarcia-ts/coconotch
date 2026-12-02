@@ -5789,6 +5789,58 @@
         }
       }
     },
+    "Couldn't remove the key from your Keychain, so Rewrite still uses it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Schlüssel konnte nicht aus deinem Schlüsselbund entfernt werden, daher verwendet Umschreiben ihn weiterhin."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo quitar la clave de tu llavero, así que Reescribir la sigue usando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de retirer la clé de votre trousseau, Réécrire l’utilise donc toujours."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile rimuovere la chiave dal portachiavi, quindi Riscrivi la usa ancora."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーチェーンからキーを削除できなかったため、書き直しは引き続きこのキーを使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키체인에서 키를 제거하지 못해 다시 쓰기가 계속 이 키를 사용합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível remover a chave do seu Porta-chaves, então Reescrever continua usando-a."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法从钥匙串中移除密钥，因此“改写”仍在使用它。"
+          }
+        }
+      }
+    },
     "Current session": {
       "localizations": {
         "de": {

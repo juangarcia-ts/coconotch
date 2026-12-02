@@ -117,8 +117,10 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
         hasOpenRouterKey = writeKeychainItem(Data(key.utf8), service: openRouterKeyService)
     }
 
-    func removeOpenRouterKey() {
+    /// False when the Keychain kept the key, so Rewrite still uses it.
+    func removeOpenRouterKey() -> Bool {
         hasOpenRouterKey = !deleteKeychainItem(service: openRouterKeyService)
+        return !hasOpenRouterKey
     }
 
     var replacement: String? {
@@ -133,9 +135,10 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
         results[preset] = text
     }
 
-    /// Copies the selection in the frontmost app with ⌘C, then puts the user's clipboard back.
-    func capture() async {
-        guard !isCapturing else { return }
+    /// Copies the selection in the frontmost app with ⌘C, then puts the user's clipboard back. False when a capture
+    /// is already running, so the press is ignored.
+    func capture() async -> Bool {
+        guard !isCapturing else { return false }
         task?.cancel()
         original = nil
         answer = ""
@@ -143,7 +146,7 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
         isWorking = false
         results = [:]
         needsAccess = !AXIsProcessTrusted()
-        guard !needsAccess, isAvailable else { return }
+        guard !needsAccess, isAvailable else { return true }
         let pasteboard = NSPasteboard.general
         let saved = savePasteboard()
         let changeCount = pasteboard.changeCount
@@ -156,17 +159,18 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
         }
         guard pasteboard.changeCount != changeCount else {
             failure = getRewriteFailureMessage(.noSelection)
-            return
+            return true
         }
         let text = pasteboard.string(forType: .string)
         writeTransient(saved)
         if let problem = getRewriteSelectionProblem(text) {
             failure = getRewriteFailureMessage(problem)
-            return
+            return true
         }
         original = text
         preset = getVisiblePresets()[0]
         run()
+        return true
     }
 
     func select(_ preset: RewritePreset) {
@@ -459,6 +463,7 @@ private struct RewriteSettings: View {
     @AppStorage(openRouterModelKey) private var openRouterModel = ""
     @AppStorage(fixesCapitalizationKey) private var fixesCapitalization = false
     @State private var draftKey = ""
+    @State private var hasRemoveFailed = false
 
     var body: some View {
         Form {
@@ -501,7 +506,7 @@ private struct RewriteSettings: View {
             Section {
                 LabeledContent("API key") {
                     if store.hasOpenRouterKey {
-                        Button("Remove Key", role: .destructive, action: store.removeOpenRouterKey)
+                        Button("Remove Key", role: .destructive) { hasRemoveFailed = !store.removeOpenRouterKey() }
                     } else {
                         HStack {
                             SecureField("API key", text: $draftKey, prompt: Text("sk-or-…"))
@@ -511,6 +516,11 @@ private struct RewriteSettings: View {
                                 .disabled(draftKey.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                     }
+                }
+                if store.hasOpenRouterKey, hasRemoveFailed {
+                    Text("Couldn't remove the key from your Keychain, so Rewrite still uses it.")
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
                 TextField("Model", text: $openRouterModel, prompt: Text(defaultOpenRouterModel))
             } header: {
