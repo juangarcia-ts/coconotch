@@ -30,11 +30,16 @@ import Testing
 }
 
 @Test func togglesTheNotchFromHotKeys() {
-    #expect(shouldOpenNotchForHotKey(widgetID: "", isExpanded: false, selectedWidgetID: "home"))
-    #expect(!shouldOpenNotchForHotKey(widgetID: "", isExpanded: true, selectedWidgetID: "home"))
-    #expect(shouldOpenNotchForHotKey(widgetID: "ask", isExpanded: true, selectedWidgetID: "home"))
-    #expect(!shouldOpenNotchForHotKey(widgetID: "ask", isExpanded: true, selectedWidgetID: "ask"))
-    #expect(shouldOpenNotchForHotKey(widgetID: "ask", isExpanded: false, selectedWidgetID: "ask"))
+    #expect(shouldOpenNotchForHotKey(widgetID: "", isExpanded: false, selectedWidgetID: "home", canClose: true))
+    #expect(!shouldOpenNotchForHotKey(widgetID: "", isExpanded: true, selectedWidgetID: "home", canClose: true))
+    #expect(shouldOpenNotchForHotKey(widgetID: "timer", isExpanded: true, selectedWidgetID: "home", canClose: true))
+    #expect(!shouldOpenNotchForHotKey(widgetID: "timer", isExpanded: true, selectedWidgetID: "timer", canClose: true))
+    #expect(shouldOpenNotchForHotKey(widgetID: "timer", isExpanded: false, selectedWidgetID: "timer", canClose: true))
+}
+
+@Test func keepsTheNotchOpenForHotKeysThatCantClose() {
+    #expect(
+        shouldOpenNotchForHotKey(widgetID: "rewrite", isExpanded: true, selectedWidgetID: "rewrite", canClose: false))
 }
 
 @Test func handlesHotKeyOnPointerDisplayOrFirstNotch() {

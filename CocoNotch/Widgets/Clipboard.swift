@@ -243,8 +243,7 @@ private func pasteIntoFrontmostApp() {
     Task { await pressCommandKey(CGKeyCode(kVK_ANSI_V)) }
 }
 
-/// Sends ⌘ and a key to the app the user was in. The notch panel never activates CocoNotch, but a click can make it
-/// the key window, so the other app gets keyboard focus back first.
+/// Sends ⌘ and a key to the user's app, giving it the keyboard back first, as a click can make the notch panel key.
 func pressCommandKey(_ keyCode: CGKeyCode) async {
     (NSApp.keyWindow as? NotchPanel)?.returnKeyFocus()
     try? await Task.sleep(for: .milliseconds(100))

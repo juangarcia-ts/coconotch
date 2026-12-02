@@ -298,6 +298,12 @@ private struct GeneralSettings: View {
             resetError = String(localized: "The reset stopped: \(error.localizedDescription)")
             return
         }
+        // The key is in the Keychain, outside the folder and defaults, and would keep sending text to OpenRouter.
+        guard RewriteStore.shared.removeOpenRouterKey() else {
+            let reason = String(localized: "Couldn't remove the key from your Keychain, so Rewrite still uses it.")
+            resetError = String(localized: "The reset stopped: \(reason)")
+            return
+        }
         if let bundleID = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: bundleID)
         }

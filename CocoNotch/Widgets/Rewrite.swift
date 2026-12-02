@@ -76,8 +76,15 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
     NSPasteboard.general.writeObjects(items)
 }
 
-/// A structured reply keeps the model from adding preambles or answering the text; naming the mistakes before
-/// writing the fix makes it catch more of them.
+/// True once the clipboard changes, checking every 20 ms up to `attempts` times.
+private func waitForPasteboardChange(since changeCount: Int, attempts: Int) async -> Bool {
+    for _ in 0..<attempts where NSPasteboard.general.changeCount == changeCount {
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    return NSPasteboard.general.changeCount != changeCount
+}
+
+/// A structured reply stops preambles and answers; listing the mistakes first makes the model catch more of them.
 @available(macOS 26, *)
 @Generable private struct RewriteEdit {
     @Guide(description: "Each mistake or change, such as \"we was → we were\"; empty when there is none")
@@ -94,7 +101,7 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
     private(set) var answer = ""
     private(set) var failure: String?
     private(set) var isWorking = false
-    private(set) var needsAccess = false
+    private(set) var hasAccess = true
     private(set) var preset = getVisiblePresets()[0]
     private(set) var hasOpenRouterKey = getOpenRouterKey() != nil
     /// True while the clipboard holds the selection, so the Clipboard widget skips it and a second press waits.
@@ -135,8 +142,7 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
         results[preset] = text
     }
 
-    /// Copies the selection in the frontmost app with ⌘C, then puts the user's clipboard back. False when a capture
-    /// is already running, so the press is ignored.
+    /// Copies the selection with ⌘C and puts the clipboard back; false while a capture runs, so the press is ignored.
     func capture() async -> Bool {
         guard !isCapturing else { return false }
         task?.cancel()
@@ -145,25 +151,27 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
         failure = nil
         isWorking = false
         results = [:]
-        needsAccess = !AXIsProcessTrusted()
-        guard !needsAccess, isAvailable else { return true }
+        hasAccess = AXIsProcessTrusted()
+        guard hasAccess, isAvailable else { return true }
         let pasteboard = NSPasteboard.general
         let saved = savePasteboard()
         let changeCount = pasteboard.changeCount
         isCapturing = true
-        defer { isCapturing = false }
         await pressCommandKey(CGKeyCode(kVK_ANSI_C))
         // Apps copy on their own run loop, so the clipboard changes a moment later, or never with nothing selected.
-        for _ in 0..<25 where pasteboard.changeCount == changeCount {
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        guard pasteboard.changeCount != changeCount else {
+        guard await waitForPasteboardChange(since: changeCount, attempts: 25) else {
             failure = getRewriteFailureMessage(.noSelection)
+            // A slow app may still copy; its copy is skipped by the Clipboard widget and the user's goes back.
+            Task {
+                if await waitForPasteboardChange(since: changeCount, attempts: 75) { writeTransient(saved) }
+                isCapturing = false
+            }
             return true
         }
         let text = pasteboard.string(forType: .string)
         writeTransient(saved)
-        if let problem = getRewriteSelectionProblem(text) {
+        isCapturing = false
+        if let problem = getRewriteSelectionProblem(text, usesOpenRouter: hasOpenRouterKey) {
             failure = getRewriteFailureMessage(problem)
             return true
         }
@@ -230,14 +238,19 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
         let instructions = makeRewriteInstructions(
             preset, customInstruction: readSetting(customInstructionKey, default: ""),
             fixesCapitalization: fixesCapitalization)
+        // Read again rather than trusting the flag, as the Keychain can be locked or the item deleted since launch.
+        let key = getOpenRouterKey()
+        hasOpenRouterKey = key != nil
         task = Task {
             do {
-                if let key = getOpenRouterKey() {
+                if let key {
                     let reply = try await askOpenRouter(original, instructions: instructions, key: key)
                     guard !Task.isCancelled else { return }
                     answer = getRewriteReplacement(reply, original: original)
-                } else if #available(macOS 26, *) {
+                } else if #available(macOS 26, *), getRewriteUnavailableReason() == nil {
                     try await askAppleIntelligence(original, instructions: instructions)
+                } else {
+                    failure = getRewriteUnavailableMessage(getRewriteUnavailableReason() ?? .unknown)
                 }
             } catch let failure as RewriteFailure {
                 setFailure(failure)
@@ -307,7 +320,7 @@ private struct RewriteView: View {
     @State private var isEditing = false
 
     var body: some View {
-        if store.needsAccess {
+        if !store.hasAccess {
             WidgetPrompt(
                 systemImage: "hand.raised",
                 message: String(
@@ -318,7 +331,7 @@ private struct RewriteView: View {
                 Button("Open Accessibility Settings", action: openAccessibilitySettings)
             }
         } else if let original = store.original {
-            result(original)
+            makeResult(original)
         } else {
             WidgetPrompt(
                 systemImage: NotchWidget.rewrite.systemImage,
@@ -332,7 +345,7 @@ private struct RewriteView: View {
         }
     }
 
-    private func result(_ original: String) -> some View {
+    private func makeResult(_ original: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 ForEach(
@@ -354,7 +367,7 @@ private struct RewriteView: View {
                     .frame(height: 160)
             } else {
                 ScrollView {
-                    answer(original)
+                    makeAnswer(original)
                         .lineSpacing(2)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -399,13 +412,13 @@ private struct RewriteView: View {
         .onChange(of: store.preset) { isEditing = false }
     }
 
-    @ViewBuilder private func answer(_ original: String) -> some View {
+    @ViewBuilder private func makeAnswer(_ original: String) -> some View {
         if let failure = store.failure {
             Text(failure).foregroundStyle(.orange)
         } else if store.answer.isEmpty {
             Text("Rewriting…").foregroundStyle(.secondary)
         } else if store.preset.showsChanges, let replacement = store.replacement {
-            Text(makeChangesText(getRewriteChanges(from: original, to: replacement)))
+            Text(makeChangesText(separateRewriteReplacements(getRewriteChanges(from: original, to: replacement))))
         } else {
             Text(store.answer)
         }
@@ -413,15 +426,13 @@ private struct RewriteView: View {
 }
 
 private func makeChangesText(_ changes: [RewriteChange]) -> AttributedString {
-    changes.indices.reduce(into: AttributedString()) { text, index in
-        var piece = AttributedString(changes[index].text)
-        switch changes[index].kind {
+    changes.reduce(into: AttributedString()) { text, change in
+        var piece = AttributedString(change.text)
+        switch change.kind {
         case .same: break
         case .removed:
             piece.strikethroughStyle = .single
             piece.foregroundColor = .red.opacity(0.8)
-            // A word and its replacement would otherwise run together, as "isAre".
-            if index + 1 < changes.count, changes[index + 1].kind == .added { piece += AttributedString(" ") }
         case .added: piece.foregroundColor = .green
         }
         text += piece

@@ -8,7 +8,13 @@ import Testing
         (String(repeating: "a", count: rewriteMaxLength + 1), .tooLong),
     ] as [(String?, RewriteFailure?)])
 func checksTheSelection(text: String?, expected: RewriteFailure?) {
-    #expect(getRewriteSelectionProblem(text) == expected)
+    #expect(getRewriteSelectionProblem(text, usesOpenRouter: false) == expected)
+}
+
+@Test func allowsLongSelectionsWithOpenRouter() {
+    let text = String(repeating: "a", count: rewriteMaxLength + 1)
+    #expect(getRewriteSelectionProblem(text, usesOpenRouter: true) == nil)
+    #expect(getRewriteSelectionProblem(" ", usesOpenRouter: true) == .noSelection)
 }
 
 @Test func givesEachPresetItsOwnTask() {
@@ -61,6 +67,16 @@ func checksTheSelection(text: String?, expected: RewriteFailure?) {
     #expect(getRewriteReplacement("\"Hi,\" she said", original: "\"hi\" she said") == "\"Hi,\" she said")
 }
 
+@Test func keepsQuotesThatBelongToTheText() {
+    let answer = "\"Hi,\" she said, \"goodbye.\""
+    #expect(getRewriteReplacement(answer, original: "“hi” she said “bye”") == answer)
+}
+
+@Test func keepsTheSelectionWhenTheAnswerIsEmpty() {
+    #expect(getRewriteReplacement("", original: "  is you going?\n") == "  is you going?\n")
+    #expect(getRewriteReplacement("<text>\n</text>", original: "hi") == "hi")
+}
+
 @Test func diffsWords() {
     let changes = getRewriteChanges(from: "we was planing it", to: "we were planning it")
     #expect(
@@ -69,6 +85,12 @@ func checksTheSelection(text: String?, expected: RewriteFailure?) {
             RewriteChange(.same, " "),
             RewriteChange(.removed, "planing"), RewriteChange(.added, "planning"), RewriteChange(.same, " it"),
         ])
+}
+
+@Test func separatesAWordFromItsReplacement() {
+    let changes = separateRewriteReplacements(getRewriteChanges(from: "is you", to: "are you"))
+    #expect(changes == [RewriteChange(.removed, "is "), RewriteChange(.added, "are"), RewriteChange(.same, " you")])
+    #expect(separateRewriteReplacements([RewriteChange(.removed, "very")]) == [RewriteChange(.removed, "very")])
 }
 
 @Test func diffRebuildsBothTexts() {

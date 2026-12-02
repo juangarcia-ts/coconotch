@@ -30,9 +30,10 @@ public enum RewriteFailure: Error, Equatable, Sendable {
 /// Apple's on-device model has a 4,096-token window shared by the text and its rewrite, so longer text can't fit.
 public let rewriteMaxLength = 4000
 
-public func getRewriteSelectionProblem(_ text: String?) -> RewriteFailure? {
+/// The length limit is Apple's, so it doesn't apply when OpenRouter does the rewrite.
+public func getRewriteSelectionProblem(_ text: String?, usesOpenRouter: Bool) -> RewriteFailure? {
     guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .noSelection }
-    return text.count > rewriteMaxLength ? .tooLong : nil
+    return !usesOpenRouter && text.count > rewriteMaxLength ? .tooLong : nil
 }
 
 extension RewritePreset {
@@ -95,8 +96,7 @@ public func getNextRewritePreset(after preset: RewritePreset, in presets: [Rewri
     return presets[(index + 1) % presets.count]
 }
 
-/// The model's answer ready to paste: the <text> fence or wrapping quotes it echoed are dropped, and the selection's own
-/// leading and trailing whitespace is kept, so a selected line keeps its line break.
+/// The answer without an echoed <text> fence or wrapping quotes, in the selection's own surrounding whitespace.
 public func getRewriteReplacement(_ answer: String, original: String) -> String {
     var text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
     let originalText = original.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -104,8 +104,13 @@ public func getRewriteReplacement(_ answer: String, original: String) -> String 
     where text.count >= open.count + close.count && text.hasPrefix(open) && text.hasSuffix(close)
         && !originalText.hasPrefix(open)
     {
-        text = String(text.dropFirst(open.count).dropLast(close.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        let inner = String(text.dropFirst(open.count).dropLast(close.count))
+        // Another quote inside means the outer ones are the text's own, as in `"Hi," she said, "bye."`.
+        guard !inner.contains(open), !inner.contains(close) else { continue }
+        text = inner.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+    // An empty answer is the model failing, never a rewrite, so the selection stays as it was.
+    guard !text.isEmpty else { return original }
     let leading = original.prefix { $0.isWhitespace }
     let trailing = original.reversed().prefix { $0.isWhitespace }.reversed()
     return String(leading) + text + String(trailing)
@@ -127,8 +132,7 @@ public struct RewriteChange: Equatable, Sendable {
     }
 }
 
-/// The fixed text with every word whose only change is upper or lower case put back as the user wrote it, since
-/// models capitalize even when told not to.
+/// The fixed text with case-only word changes undone, since models capitalize even when told not to.
 public func keepRewriteCase(_ fixed: String, original: String) -> String {
     var text = ""
     var removed: String?
@@ -192,6 +196,15 @@ public func getRewriteChanges(from original: String, to fixed: String) -> [Rewri
         }
     }
     return changes
+}
+
+/// A space after each removed piece that has a replacement, which would otherwise run into it, as "isAre".
+public func separateRewriteReplacements(_ changes: [RewriteChange]) -> [RewriteChange] {
+    changes.indices.map { index in
+        var change = changes[index]
+        if change.kind == .removed, index + 1 < changes.count, changes[index + 1].kind == .added { change.text += " " }
+        return change
+    }
 }
 
 /// Words and the whitespace between them as separate pieces, so joining them gives back the text.
