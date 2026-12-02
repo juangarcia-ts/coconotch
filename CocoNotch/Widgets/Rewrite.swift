@@ -261,10 +261,10 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
                 }
                 let session = LanguageModelSession(instructions: instructions)
                 var fixed = ""
-                // Greedy, so fixing the same text twice gives the same result.
+                // Temperature 0 repeats fixes; CI's SDK lacks `samplingMode:` and newer ones deprecate `sampling:`.
                 for try await snapshot in session.streamResponse(
                     to: makeRewritePrompt(line), generating: RewriteEdit.self,
-                    options: GenerationOptions(samplingMode: .greedy)
+                    options: GenerationOptions(temperature: 0)
                 ) {
                     guard !Task.isCancelled else { return }
                     fixed = snapshot.content.text ?? ""
