@@ -153,6 +153,7 @@ func explainsOpenRouterErrors(statusCode: Int, expected: RewriteFailure) {
             "I wanted to ship on Friday, but there is an issue.",
             original: "i wanted to ship on friday, but their is a issue.")
             == "i wanted to ship on friday, but there is an issue.")
+    #expect(keepRewriteCase("Hello world", original: "hello  world") == "hello world")
 }
 
 @Test func keepsRealFixesThatAlsoChangeCase() {

@@ -97,6 +97,8 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
     private(set) var needsAccess = false
     private(set) var preset = getVisiblePresets()[0]
     private(set) var hasOpenRouterKey = getOpenRouterKey() != nil
+    /// True while the clipboard holds the selection, so the Clipboard widget skips it and a second press waits.
+    private(set) var isCapturing = false
     /// Each style's finished result for the current selection, so switching back to one doesn't ask the model again.
     private var results: [RewritePreset: String] = [:]
     private var task: Task<Void, Never>?
@@ -116,8 +118,7 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
     }
 
     func removeOpenRouterKey() {
-        deleteKeychainItem(service: openRouterKeyService)
-        hasOpenRouterKey = false
+        hasOpenRouterKey = !deleteKeychainItem(service: openRouterKeyService)
     }
 
     var replacement: String? {
@@ -134,6 +135,7 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
 
     /// Copies the selection in the frontmost app with ⌘C, then puts the user's clipboard back.
     func capture() async {
+        guard !isCapturing else { return }
         task?.cancel()
         original = nil
         answer = ""
@@ -145,9 +147,10 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
         let pasteboard = NSPasteboard.general
         let saved = savePasteboard()
         let changeCount = pasteboard.changeCount
+        isCapturing = true
+        defer { isCapturing = false }
         await pressCommandKey(CGKeyCode(kVK_ANSI_C))
         // Apps copy on their own run loop, so the clipboard changes a moment later, or never with nothing selected.
-        // ponytail: the Clipboard widget can record the selection if it polls inside this window.
         for _ in 0..<25 where pasteboard.changeCount == changeCount {
             try? await Task.sleep(for: .milliseconds(20))
         }
@@ -191,10 +194,13 @@ private func writeTransient(_ items: [NSPasteboardItem]) {
         let item = NSPasteboardItem()
         item.setString(replacement, forType: .string)
         writeTransient([item])
+        let changeCount = NSPasteboard.general.changeCount
         Task {
             await pressCommandKey(CGKeyCode(kVK_ANSI_V))
             // The app reads the clipboard when it handles ⌘V, so the user's copy goes back only after that.
             try? await Task.sleep(for: .milliseconds(500))
+            // Anything copied in the meantime is newer than the saved copy, so it stays.
+            guard NSPasteboard.general.changeCount == changeCount else { return }
             writeTransient(saved)
         }
     }

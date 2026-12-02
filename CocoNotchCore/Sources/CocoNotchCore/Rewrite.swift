@@ -140,12 +140,19 @@ public func keepRewriteCase(_ fixed: String, original: String) -> String {
         case .removed:
             removed = change.text
         case .added:
-            let isCaseOnly = removed.map { $0 != change.text && $0.lowercased() == change.text.lowercased() } ?? false
-            text += isCaseOnly ? removed ?? change.text : change.text
+            text += removed.map { restoreWordCase(change.text, removed: $0) } ?? change.text
             removed = nil
         }
     }
     return text
+}
+
+/// Compares word by word, so a case-only word keeps its case even when the whitespace next to it was fixed.
+private func restoreWordCase(_ added: String, removed: String) -> String {
+    let new = splitRewriteWords(added)
+    let old = splitRewriteWords(removed)
+    guard new.count == old.count else { return added }
+    return zip(old, new).map { $0.lowercased() == $1.lowercased() ? $0 : $1 }.joined()
 }
 
 /// A word-level diff of the original and fixed text, with neighbouring pieces of one kind joined.

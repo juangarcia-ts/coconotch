@@ -30,8 +30,10 @@ nonisolated func writeKeychainItem(_ data: Data, service: String) -> Bool {
     return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
 }
 
-nonisolated func deleteKeychainItem(service: String) {
-    SecItemDelete(makeKeychainQuery(service: service) as CFDictionary)
+/// True once the item is gone, including when there was none.
+nonisolated func deleteKeychainItem(service: String) -> Bool {
+    let status = SecItemDelete(makeKeychainQuery(service: service) as CFDictionary)
+    return status == errSecSuccess || status == errSecItemNotFound
 }
 
 struct KeychainError: Error {
