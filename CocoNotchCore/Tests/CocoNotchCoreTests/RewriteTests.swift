@@ -20,12 +20,13 @@ func checksTheSelection(text: String?, expected: RewriteFailure?) {
 @Test func givesEachPresetItsOwnTask() {
     let instructions = Set(
         RewritePreset.allCases.map {
-            makeRewriteInstructions($0, customInstruction: "Make it rhyme.", fixesCapitalization: false)
+            makeRewriteInstructions($0, customInstruction: "Make it rhyme.", shouldFixCapitalization: false)
         })
     #expect(instructions.count == RewritePreset.allCases.count)
     #expect(
-        makeRewriteInstructions(.custom, customInstruction: " Make it rhyme. ", fixesCapitalization: false).contains(
-            "Make it rhyme."))
+        makeRewriteInstructions(.custom, customInstruction: " Make it rhyme. ", shouldFixCapitalization: false)
+            .contains(
+                "Make it rhyme."))
 }
 
 @Test func showsCustomPresetOnlyWithAnInstruction() {
@@ -53,6 +54,17 @@ func checksTheSelection(text: String?, expected: RewriteFailure?) {
 
 @Test func keepsTheSelectionsSurroundingWhitespace() {
     #expect(getRewriteReplacement(" Fixed.\n", original: "  fixd\n\n") == "  Fixed.\n\n")
+}
+
+@Test func rewritesEachLineAndKeepsBlankLines() async throws {
+    var seen: [[String]] = []
+    let result = try await rewriteEachLine(" we was\n\n  \nthey is") { line, done in
+        seen.append(done)
+        return line == "they is" ? "" : "\"We were\""
+    }
+    // An empty answer keeps its line, and each answer keeps the line's own whitespace and loses added quotes.
+    #expect(result == " We were\n\n  \nthey is")
+    #expect(seen == [[], [" We were", "", "  "]])
 }
 
 @Test func dropsTheTextFenceTheModelEchoed() {
@@ -115,7 +127,7 @@ func offersSettingsOnlyWhenTheyHelp(reason: RewriteUnavailableReason, expected: 
 }
 
 @Test func marksChangesOnlyWhenProofreading() {
-    #expect(RewritePreset.allCases.filter(\.showsChanges) == [.proofread])
+    #expect(RewritePreset.allCases.filter(\.shouldShowChanges) == [.proofread])
 }
 
 @Test func fencesOffTheText() {
@@ -169,10 +181,10 @@ func explainsOpenRouterErrors(statusCode: Int, expected: RewriteFailure) {
 
 @Test func asksToKeepCapitalizationUnlessFixingIt() {
     #expect(
-        makeRewriteInstructions(.proofread, customInstruction: "", fixesCapitalization: false).contains(
+        makeRewriteInstructions(.proofread, customInstruction: "", shouldFixCapitalization: false).contains(
             "Keep every word's capitalization"))
     #expect(
-        makeRewriteInstructions(.proofread, customInstruction: "", fixesCapitalization: true).contains(
+        makeRewriteInstructions(.proofread, customInstruction: "", shouldFixCapitalization: true).contains(
             "Fix capitalization too."))
 }
 

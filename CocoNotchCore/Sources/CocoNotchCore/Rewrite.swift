@@ -38,7 +38,7 @@ public func getRewriteSelectionProblem(_ text: String?, usesOpenRouter: Bool) ->
 
 extension RewritePreset {
     /// A rewrite changes most words, so marking each change only helps when proofreading.
-    public var showsChanges: Bool { self == .proofread }
+    public var shouldShowChanges: Bool { self == .proofread }
 }
 
 public func getRewritePresetTitle(_ preset: RewritePreset, customName: String) -> String {
@@ -54,7 +54,7 @@ public func getRewritePresetTitle(_ preset: RewritePreset, customName: String) -
 }
 
 public func makeRewriteInstructions(
-    _ preset: RewritePreset, customInstruction: String, fixesCapitalization: Bool
+    _ preset: RewritePreset, customInstruction: String, shouldFixCapitalization: Bool
 ) -> String {
     let task =
         switch preset {
@@ -62,7 +62,7 @@ public func makeRewriteInstructions(
             """
             Correct every mistake in spelling, grammar and punctuation, including wrong verb forms, subject-verb \
             agreement and wrong words such as their/there or a/an. \
-            \(fixesCapitalization ? "Fix capitalization too." : "Keep every word's capitalization exactly as written.") \
+            \(shouldFixCapitalization ? "Fix capitalization too." : "Keep every word's capitalization exactly as written.") \
             Leave correct sentences as they are.
             """
         case .shorter: "Make it shorter and clearer, keeping every fact."
@@ -114,6 +114,19 @@ public func getRewriteReplacement(_ answer: String, original: String) -> String 
     let leading = original.prefix { $0.isWhitespace }
     let trailing = original.reversed().prefix { $0.isWhitespace }.reversed()
     return String(leading) + text + String(trailing)
+}
+
+/// Rewrites one line at a time, keeping blank lines, as the on-device model drops line breaks; `done` is lines so far.
+public func rewriteEachLine(
+    _ text: String, isolation: isolated (any Actor)? = #isolation,
+    _ rewrite: (_ line: String, _ done: [String]) async throws -> String
+) async throws -> String {
+    var lines: [String] = []
+    for line in text.components(separatedBy: "\n") {
+        let isBlank = line.allSatisfy(\.isWhitespace)
+        lines.append(isBlank ? line : getRewriteReplacement(try await rewrite(line, lines), original: line))
+    }
+    return lines.joined(separator: "\n")
 }
 
 public struct RewriteChange: Equatable, Sendable {
@@ -294,10 +307,12 @@ public func getOpenRouterReply(_ data: Data, statusCode: Int) -> Result<String, 
     switch statusCode {
     case 200..<300:
         if let content = response?.choices?.first?.message.content { return .success(content) }
-        return .failure(.openRouter(response?.error?.message ?? "No reply."))
+        return .failure(.openRouter(response?.error?.message ?? String(localized: "No reply.", bundle: .module)))
     case 401: return .failure(.openRouterKeyRejected)
     case 402: return .failure(.openRouterOutOfCredits)
-    default: return .failure(.openRouter(response?.error?.message ?? "HTTP \(statusCode)"))
+    default:
+        return .failure(
+            .openRouter(response?.error?.message ?? String(localized: "HTTP \(statusCode)", bundle: .module)))
     }
 }
 

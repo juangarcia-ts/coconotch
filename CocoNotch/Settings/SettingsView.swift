@@ -287,6 +287,12 @@ private struct GeneralSettings: View {
         // Any exit that keeps Settings open must show whether login launch is still on.
         defer { launchAtLoginStatus = SMAppService.mainApp.status }
         // Stops before settings are cleared, so a failed step can be retried from the same button.
+        // The OpenRouter key outlives the folder and defaults; it goes first, so a locked Keychain stops before any loss.
+        guard RewriteStore.shared.removeOpenRouterKey() else {
+            let reason = String(localized: "Couldn't remove the key from your Keychain, so Rewrite still uses it.")
+            resetError = String(localized: "The reset stopped: \(reason)")
+            return
+        }
         do {
             if [.enabled, .requiresApproval].contains(SMAppService.mainApp.status) {
                 try SMAppService.mainApp.unregister()
@@ -296,12 +302,6 @@ private struct GeneralSettings: View {
             } catch CocoaError.fileNoSuchFile {}
         } catch {
             resetError = String(localized: "The reset stopped: \(error.localizedDescription)")
-            return
-        }
-        // The key is in the Keychain, outside the folder and defaults, and would keep sending text to OpenRouter.
-        guard RewriteStore.shared.removeOpenRouterKey() else {
-            let reason = String(localized: "Couldn't remove the key from your Keychain, so Rewrite still uses it.")
-            resetError = String(localized: "The reset stopped: \(reason)")
             return
         }
         if let bundleID = Bundle.main.bundleIdentifier {

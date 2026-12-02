@@ -25,7 +25,7 @@ private let hiddenPresetsKey = "rewrite.hiddenPresets"
 private let customNameKey = "rewrite.customName"
 private let customInstructionKey = "rewrite.customInstruction"
 private let openRouterModelKey = "rewrite.openRouterModel"
-private let fixesCapitalizationKey = "rewrite.fixesCapitalization"
+private let shouldFixCapitalizationKey = "rewrite.fixesCapitalization"
 private let openRouterKeyService = "CocoNotch OpenRouter Key"
 private let transientPasteboardType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
 
@@ -143,10 +143,12 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
     /// With an OpenRouter key, Rewrite works without Apple Intelligence, on any macOS.
     var isAvailable: Bool { hasOpenRouterKey || getRewriteUnavailableReason() == nil }
 
-    func saveOpenRouterKey(_ key: String) {
+    /// False when the Keychain refused the key; an empty key is ignored.
+    func saveOpenRouterKey(_ key: String) -> Bool {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { return }
+        guard !key.isEmpty else { return true }
         hasOpenRouterKey = writeKeychainItem(Data(key.utf8), service: openRouterKeyService)
+        return hasOpenRouterKey
     }
 
     /// False when the Keychain kept the key, so Rewrite still uses it.
@@ -231,12 +233,12 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
     }
 
     /// Pastes the fix over the selection, or only copies it, then forgets it so the tab is ready for the next one.
-    func apply(pastes: Bool) {
+    func apply(shouldPaste: Bool) {
         guard let replacement else { return }
         original = nil
         answer = ""
         results = [:]
-        guard pastes else {
+        guard shouldPaste else {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(replacement, forType: .string)
             close()
@@ -294,10 +296,10 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
         answer = ""
         isWorking = true
         let preset = preset
-        let fixesCapitalization = readSetting(fixesCapitalizationKey, default: false)
+        let shouldFixCapitalization = readSetting(shouldFixCapitalizationKey, default: false)
         let instructions = makeRewriteInstructions(
             preset, customInstruction: readSetting(customInstructionKey, default: ""),
-            fixesCapitalization: fixesCapitalization)
+            shouldFixCapitalization: shouldFixCapitalization)
         // Read again rather than trusting the flag, as the Keychain can be locked or the item deleted since launch.
         let key = getOpenRouterKey()
         hasOpenRouterKey = key != nil
@@ -318,7 +320,7 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
                 setFailure(.other(error.localizedDescription))
             }
             guard !Task.isCancelled else { return }
-            if preset == .proofread, !fixesCapitalization { answer = keepRewriteCase(answer, original: original) }
+            if preset == .proofread, !shouldFixCapitalization { answer = keepRewriteCase(answer, original: original) }
             if failure == nil { results[preset] = answer }
             isWorking = false
         }
@@ -335,13 +337,8 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
     /// One paragraph at a time, as the model drops line breaks; blank lines are kept as they are.
     @available(macOS 26, *)
     private func askAppleIntelligence(_ text: String, instructions: String) async throws {
-        var lines: [String] = []
         do {
-            for line in text.components(separatedBy: "\n") {
-                if line.allSatisfy(\.isWhitespace) {
-                    lines.append(line)
-                    continue
-                }
+            answer = try await rewriteEachLine(text) { line, done in
                 let session = LanguageModelSession(instructions: instructions)
                 var fixed = ""
                 // Temperature 0 repeats fixes; CI's SDK lacks `samplingMode:` and newer ones deprecate `sampling:`.
@@ -349,11 +346,11 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
                     to: makeRewritePrompt(line), generating: RewriteEdit.self,
                     options: GenerationOptions(temperature: 0)
                 ) {
-                    guard !Task.isCancelled else { return }
+                    try Task.checkCancellation()
                     fixed = snapshot.content.text ?? ""
-                    answer = (lines + [fixed]).joined(separator: "\n")
+                    answer = (done + [fixed]).joined(separator: "\n")
                 }
-                lines.append(getRewriteReplacement(fixed, original: line))
+                return fixed
             }
         } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
             throw RewriteFailure.tooLong
@@ -362,7 +359,6 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
         } catch LanguageModelSession.GenerationError.unsupportedLanguageOrLocale {
             throw RewriteFailure.unsupportedLanguage
         }
-        answer = lines.joined(separator: "\n")
     }
 
     private func setFailure(_ failure: RewriteFailure) {
@@ -443,10 +439,10 @@ private struct RewriteView: View {
                 // Not `replacement`, which an emptied edit turns nil, leaving no way out of or back into the editor.
                 Button(isEditing ? "Done" : "Edit") { isEditing.toggle() }
                     .disabled(store.isWorking || store.failure != nil)
-                Button("Copy") { store.apply(pastes: false) }
+                Button("Copy") { store.apply(shouldPaste: false) }
                     .disabled(store.replacement == nil)
                 // Off while editing, so Return adds a line instead of replacing.
-                Button("Replace") { store.apply(pastes: true) }
+                Button("Replace") { store.apply(shouldPaste: true) }
                     .keyboardShortcut(isEditing ? nil : .defaultAction)
                     .disabled(store.replacement == nil)
             }
@@ -478,7 +474,7 @@ private struct RewriteView: View {
             Text(failure).foregroundStyle(.orange)
         } else if store.isWorking, store.answer.isEmpty {
             Text("Rewriting…").foregroundStyle(.secondary)
-        } else if store.preset.showsChanges, let replacement = store.replacement {
+        } else if store.preset.shouldShowChanges, let replacement = store.replacement {
             Text(makeChangesText(separateRewriteReplacements(getRewriteChanges(from: original, to: replacement))))
         } else {
             Text(store.answer)
@@ -523,6 +519,10 @@ private struct RewriteUnavailableView: View {
             if canEnableRewriteInSettings(reason), let appleIntelligenceSettingsURL {
                 Button("Open System Settings") { NSWorkspace.shared.open(appleIntelligenceSettingsURL) }
             }
+            Text("Or add an OpenRouter key in Settings → Widgets → Rewrite to use it without Apple Intelligence.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
     }
 }
@@ -533,9 +533,10 @@ private struct RewriteSettings: View {
     @AppStorage(customNameKey) private var customName = ""
     @AppStorage(customInstructionKey) private var customInstruction = ""
     @AppStorage(openRouterModelKey) private var openRouterModel = ""
-    @AppStorage(fixesCapitalizationKey) private var fixesCapitalization = false
+    @AppStorage(shouldFixCapitalizationKey) private var shouldFixCapitalization = false
     @State private var draftKey = ""
     @State private var hasRemoveFailed = false
+    @State private var hasSaveFailed = false
 
     var body: some View {
         Form {
@@ -585,12 +586,17 @@ private struct RewriteSettings: View {
                                 .labelsHidden()
                                 .onSubmit(saveKey)
                             Button("Save", action: saveKey)
-                                .disabled(draftKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                                .disabled(draftKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
                     }
                 }
                 if store.hasOpenRouterKey, hasRemoveFailed {
                     Text("Couldn't remove the key from your Keychain, so Rewrite still uses it.")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                if !store.hasOpenRouterKey, hasSaveFailed {
+                    Text("Couldn't save the key to your Keychain. Unlock it and try again.")
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
@@ -613,7 +619,7 @@ private struct RewriteSettings: View {
                 ForEach(RewritePreset.allCases.filter { $0 != .custom }, id: \.self) { preset in
                     Toggle(getRewritePresetTitle(preset, customName: ""), isOn: makeVisibilityBinding(for: preset))
                 }
-                Toggle("Fix capitalization when proofreading", isOn: $fixesCapitalization)
+                Toggle("Fix capitalization when proofreading", isOn: $shouldFixCapitalization)
             }
             Section {
                 TextField("Name", text: $customName, prompt: Text("Pirate"))
@@ -632,7 +638,9 @@ private struct RewriteSettings: View {
     }
 
     private func saveKey() {
-        store.saveOpenRouterKey(draftKey)
+        // The draft stays after a failure, so the user can retry without pasting again.
+        hasSaveFailed = !store.saveOpenRouterKey(draftKey)
+        guard !hasSaveFailed else { return }
         draftKey = ""
     }
 
