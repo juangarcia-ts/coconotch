@@ -122,6 +122,9 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
     private(set) var hasOpenRouterKey = getOpenRouterKey() != nil
     /// True while the clipboard holds the selection, so a second press is ignored.
     private var isCapturing = false
+    private var lateCopyWatch: Task<Void, Never>?
+    /// False until ⌘V is posted, so an early read by another app doesn't count as the paste.
+    private var isPasteKeySent = false
     /// The user's clipboard while a fix waits there for ⌘V, with the change count of that write.
     private var userClipboard: (items: [NSPasteboardItem], changeCount: Int)?
     private var pasteProvider: PasteProvider?
@@ -135,7 +138,7 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
     }
 
     /// True while Rewrite has the clipboard for its own ⌘C or ⌘V, so the Clipboard widget leaves it alone.
-    var isUsingClipboard: Bool { isCapturing || userClipboard != nil }
+    var isUsingClipboard: Bool { isCapturing || lateCopyWatch != nil || userClipboard != nil }
 
     /// With an OpenRouter key, Rewrite works without Apple Intelligence, on any macOS.
     var isAvailable: Bool { hasOpenRouterKey || getRewriteUnavailableReason() == nil }
@@ -167,6 +170,9 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
     /// Copies the selection with ⌘C and puts the clipboard back; false while a capture runs, so the press is ignored.
     func capture() async -> Bool {
         guard !isCapturing else { return false }
+        // A late copy from the last press now lands in this capture's wait, which puts the clipboard back itself.
+        lateCopyWatch?.cancel()
+        lateCopyWatch = nil
         task?.cancel()
         original = nil
         answer = ""
@@ -188,6 +194,7 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
             failure = getRewriteFailureMessage(.noSelection)
             if isPasteUnderWay { writeTransient(saved) }
             isCapturing = false
+            watchForLateCopy(since: pasteboard.changeCount)
             return true
         }
         let text = pasteboard.string(forType: .string)
@@ -201,6 +208,17 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
         preset = getVisiblePresets()[0]
         run()
         return true
+    }
+
+    /// An app slower than the wait still copies the selection, so for 2 s more that copy is undone.
+    private func watchForLateCopy(since changeCount: Int) {
+        let held = savePasteboard()
+        lateCopyWatch = Task {
+            let isCopied = await waitForPasteboardChange(since: changeCount, attempts: 100)
+            guard !Task.isCancelled else { return }
+            if isCopied { writeTransient(held) }
+            lateCopyWatch = nil
+        }
     }
 
     func select(_ preset: RewritePreset) {
@@ -232,8 +250,10 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
         let changeCount = NSPasteboard.general.changeCount
         userClipboard = (saved, changeCount)
         pasteProvider = provider
+        isPasteKeySent = false
         Task {
             await pressCommandKey(CGKeyCode(kVK_ANSI_V))
+            isPasteKeySent = true
             // A ⌘V that never arrives or an app that never reads it still gets the user's clipboard back.
             try? await Task.sleep(for: .seconds(5))
             restoreUserClipboard(ifUnchangedSince: changeCount)
@@ -242,7 +262,7 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
 
     /// The app read the fix; a moment more lets an app that reads the clipboard twice get it both times.
     fileprivate func finishPaste() {
-        guard let changeCount = userClipboard?.changeCount else { return }
+        guard isPasteKeySent, let changeCount = userClipboard?.changeCount else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(250))
             restoreUserClipboard(ifUnchangedSince: changeCount)
@@ -420,8 +440,9 @@ private struct RewriteView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
+                // Not `replacement`, which an emptied edit turns nil, leaving no way out of or back into the editor.
                 Button(isEditing ? "Done" : "Edit") { isEditing.toggle() }
-                    .disabled(store.replacement == nil)
+                    .disabled(store.isWorking || store.failure != nil)
                 Button("Copy") { store.apply(pastes: false) }
                     .disabled(store.replacement == nil)
                 // Off while editing, so Return adds a line instead of replacing.
@@ -455,7 +476,7 @@ private struct RewriteView: View {
     @ViewBuilder private func makeAnswer(_ original: String) -> some View {
         if let failure = store.failure {
             Text(failure).foregroundStyle(.orange)
-        } else if store.answer.isEmpty {
+        } else if store.isWorking, store.answer.isEmpty {
             Text("Rewriting…").foregroundStyle(.secondary)
         } else if store.preset.showsChanges, let replacement = store.replacement {
             Text(makeChangesText(separateRewriteReplacements(getRewriteChanges(from: original, to: replacement))))
