@@ -247,6 +247,11 @@ private func pasteIntoFrontmostApp() {
 func pressCommandKey(_ keyCode: CGKeyCode) async {
     (NSApp.keyWindow as? NotchPanel)?.returnKeyFocus()
     try? await Task.sleep(for: .milliseconds(100))
+    // A shortcut's modifiers still held would turn ⌘C into ⌥⌘C in apps that read the live key state; wait up to 1 s.
+    let modifiers: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand]
+    for _ in 0..<50 where !CGEventSource.flagsState(.combinedSessionState).isDisjoint(with: modifiers) {
+        try? await Task.sleep(for: .milliseconds(20))
+    }
     let source = CGEventSource(stateID: .combinedSessionState)
     for isDown in [true, false] {
         let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: isDown)

@@ -165,6 +165,11 @@ func offersSettingsOnlyWhenTheyHelp(reason: RewriteUnavailableReason, expected: 
     #expect(getOpenRouterReply(data, statusCode: 200) == .success("Are you going?"))
 }
 
+@Test func treatsAnEmptyReplyAsAFailure() {
+    let data = Data(#"{"choices":[{"message":{"role":"assistant","content":"  "}}]}"#.utf8)
+    #expect(getOpenRouterReply(data, statusCode: 200) == .failure(.openRouter("No reply.")))
+}
+
 @Test(
     arguments: [
         (401, .openRouterKeyRejected), (402, .openRouterOutOfCredits), (400, .openRouter("Bad model")),

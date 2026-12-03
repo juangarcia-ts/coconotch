@@ -123,6 +123,7 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
     /// True while the clipboard holds the selection, so a second press is ignored.
     private var isCapturing = false
     private var lateCopyWatch: Task<Void, Never>?
+    private var lateCopyMonitor: Any?
     /// False until ⌘V is posted, so an early read by another app doesn't count as the paste.
     private var isPasteKeySent = false
     /// The user's clipboard while a fix waits there for ⌘V, with the change count of that write.
@@ -173,8 +174,7 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
     func capture() async -> Bool {
         guard !isCapturing else { return false }
         // A late copy from the last press now lands in this capture's wait, which puts the clipboard back itself.
-        lateCopyWatch?.cancel()
-        lateCopyWatch = nil
+        stopLateCopyWatch()
         task?.cancel()
         original = nil
         answer = ""
@@ -215,12 +215,24 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
     /// An app slower than the wait still copies the selection, so for 2 s more that copy is undone.
     private func watchForLateCopy(since changeCount: Int) {
         let held = savePasteboard()
+        // After a key or click from the user, a new copy may be theirs, so it must stay.
+        lateCopyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) {
+            _ in
+            MainActor.assumeIsolated { RewriteStore.shared.stopLateCopyWatch() }
+        }
         lateCopyWatch = Task {
             let isCopied = await waitForPasteboardChange(since: changeCount, attempts: 100)
             guard !Task.isCancelled else { return }
             if isCopied { writeTransient(held) }
-            lateCopyWatch = nil
+            stopLateCopyWatch()
         }
+    }
+
+    private func stopLateCopyWatch() {
+        lateCopyWatch?.cancel()
+        lateCopyWatch = nil
+        if let lateCopyMonitor { NSEvent.removeMonitor(lateCopyMonitor) }
+        lateCopyMonitor = nil
     }
 
     func select(_ preset: RewritePreset) {
@@ -310,7 +322,9 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
                     guard !Task.isCancelled else { return }
                     answer = getRewriteReplacement(reply, original: original)
                 } else if #available(macOS 26, *), getRewriteUnavailableReason() == nil {
-                    try await askAppleIntelligence(original, instructions: instructions)
+                    let fixed = try await askAppleIntelligence(original, instructions: instructions)
+                    guard !Task.isCancelled else { return }
+                    answer = fixed
                 } else {
                     failure = getRewriteUnavailableMessage(getRewriteUnavailableReason() ?? .unknown)
                 }
@@ -336,9 +350,9 @@ private final class PasteProvider: NSObject, NSPasteboardItemDataProvider {
 
     /// One paragraph at a time, as the model drops line breaks; blank lines are kept as they are.
     @available(macOS 26, *)
-    private func askAppleIntelligence(_ text: String, instructions: String) async throws {
+    private func askAppleIntelligence(_ text: String, instructions: String) async throws -> String {
         do {
-            answer = try await rewriteEachLine(text) { line, done in
+            return try await rewriteEachLine(text) { line, done in
                 let session = LanguageModelSession(instructions: instructions)
                 var fixed = ""
                 // Temperature 0 repeats fixes; CI's SDK lacks `samplingMode:` and newer ones deprecate `sampling:`.

@@ -306,7 +306,12 @@ public func getOpenRouterReply(_ data: Data, statusCode: Int) -> Result<String, 
     let response = try? JSONDecoder().decode(OpenRouterResponse.self, from: data)
     switch statusCode {
     case 200..<300:
-        if let content = response?.choices?.first?.message.content { return .success(content) }
+        // An empty reply is a refusal or a filtered answer, not "nothing to fix".
+        if let content = response?.choices?.first?.message.content,
+            !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            return .success(content)
+        }
         return .failure(.openRouter(response?.error?.message ?? String(localized: "No reply.", bundle: .module)))
     case 401: return .failure(.openRouterKeyRejected)
     case 402: return .failure(.openRouterOutOfCredits)

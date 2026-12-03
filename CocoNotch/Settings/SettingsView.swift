@@ -253,7 +253,7 @@ private struct GeneralSettings: View {
         } message: {
             Text(
                 """
-                This deletes all settings, shelf files and clipboard history, \
+                This deletes all settings, shelf files, clipboard history and Rewrite's OpenRouter key, \
                 and turns off launch at login.
                 """)
         }
