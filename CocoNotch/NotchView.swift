@@ -170,8 +170,10 @@ struct NotchView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .hotKeyPressed)) { notification in
             guard let widgetID = notification.object as? String, isHotKeyTarget() else { return }
+            // Rewrite's hotkey has just captured a new selection, so it shows it instead of closing.
             let shouldOpen = shouldOpenNotchForHotKey(
-                widgetID: widgetID, isExpanded: isExpanded, selectedWidgetID: selectedWidget.id)
+                widgetID: widgetID, isExpanded: isExpanded, selectedWidgetID: selectedWidget.id,
+                canClose: widgetID != NotchWidget.rewrite.id)
             if !widgetID.isEmpty { selectedWidgetID = widgetID }
             setExpanded(shouldOpen)
             // Taking the keyboard lets a click elsewhere close it, as the pointer may never have been over it.

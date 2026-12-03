@@ -60,9 +60,11 @@ public func getHotKeyName(keyCode: UInt16, characters: String?) -> String {
 }
 
 /// A hotkey toggles: the notch hotkey ("" here) opens or closes it, and a widget's opens it on that widget unless
-/// that widget is already showing.
-public func shouldOpenNotchForHotKey(widgetID: String, isExpanded: Bool, selectedWidgetID: String) -> Bool {
-    !isExpanded || (!widgetID.isEmpty && widgetID != selectedWidgetID)
+/// that widget is already showing. A hotkey that can't close, such as Rewrite's, always opens.
+public func shouldOpenNotchForHotKey(
+    widgetID: String, isExpanded: Bool, selectedWidgetID: String, canClose: Bool
+) -> Bool {
+    !canClose || !isExpanded || (!widgetID.isEmpty && widgetID != selectedWidgetID)
 }
 
 /// Which notch answers a hotkey: the one on the pointer's display, or the first one when that display has none, so

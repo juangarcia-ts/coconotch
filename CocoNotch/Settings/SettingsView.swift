@@ -146,6 +146,7 @@ private struct GeneralSettings: View {
     let updater: SPUUpdater
     @AppStorage(PreferenceKey.expandsOnClick) private var expandsOnClick = false
     @AppStorage(PreferenceKey.notchDisplay) private var notchDisplay = NotchDisplayChoice.main
+    @AppStorage(PreferenceKey.staysOpenWhileTyping) private var staysOpenWhileTyping = true
     @AppStorage(PreferenceKey.hidesForFullScreenVideo) private var hidesForFullScreenVideo = true
     @AppStorage(PreferenceKey.showsActivities) private var showsActivities = true
     @AppStorage(PreferenceKey.showsTwoActivities) private var showsTwoActivities = true
@@ -208,6 +209,7 @@ private struct GeneralSettings: View {
                 Text("Built-in display").tag(NotchDisplayChoice.builtIn)
                 Text("All displays").tag(NotchDisplayChoice.all)
             }
+            Toggle("Keep the notch open while typing", isOn: $staysOpenWhileTyping)
             Toggle("Hide the notch while a video plays full screen", isOn: $hidesForFullScreenVideo)
             Toggle("Show live activities in the closed notch", isOn: $showsActivities)
             Toggle("Show two activities side by side", isOn: $showsTwoActivities)
@@ -251,7 +253,7 @@ private struct GeneralSettings: View {
         } message: {
             Text(
                 """
-                This deletes all settings, shelf files, clipboard history and Ask chats, \
+                This deletes all settings, shelf files, clipboard history and Rewrite's OpenRouter key, \
                 and turns off launch at login.
                 """)
         }
@@ -285,6 +287,12 @@ private struct GeneralSettings: View {
         // Any exit that keeps Settings open must show whether login launch is still on.
         defer { launchAtLoginStatus = SMAppService.mainApp.status }
         // Stops before settings are cleared, so a failed step can be retried from the same button.
+        // The OpenRouter key outlives the folder and defaults; it goes first, so a locked Keychain stops before any loss.
+        guard RewriteStore.shared.removeOpenRouterKey() else {
+            let reason = String(localized: "Couldn't remove the key from your Keychain, so Rewrite still uses it.")
+            resetError = String(localized: "The reset stopped: \(reason)")
+            return
+        }
         do {
             if [.enabled, .requiresApproval].contains(SMAppService.mainApp.status) {
                 try SMAppService.mainApp.unregister()

@@ -1,4 +1,5 @@
 import ApplicationServices
+import Carbon.HIToolbox
 import CocoNotchCore
 import CryptoKit
 import ImageIO
@@ -106,7 +107,7 @@ final class ClipboardStore {
         // The copy happened up to one poll ago, possibly in the app the user just left, so that app counts too.
         let possibleSources = [lastFrontmostBundleID, sourceBundleID].compactMap(\.self)
         lastFrontmostBundleID = sourceBundleID
-        guard pasteboard.changeCount != lastChangeCount else { return }
+        guard !RewriteStore.shared.isUsingClipboard, pasteboard.changeCount != lastChangeCount else { return }
         lastChangeCount = pasteboard.changeCount
         let text = pasteboard.string(forType: .string)
         let kind = getClipboardCaptureKind(
@@ -238,23 +239,28 @@ nonisolated private func saveImage(png: Data?, tiff: Data?, in directory: URL) -
     return fileName
 }
 
-/// Sends ⌘V to the app the user was in. The notch panel never activates CocoNotch, but a click can make it the key
-/// window, so the other app gets keyboard focus back first.
 private func pasteIntoFrontmostApp() {
+    Task { await pressCommandKey(CGKeyCode(kVK_ANSI_V)) }
+}
+
+/// Sends ⌘ and a key to the user's app, giving it the keyboard back first, as a click can make the notch panel key.
+func pressCommandKey(_ keyCode: CGKeyCode) async {
     (NSApp.keyWindow as? NotchPanel)?.returnKeyFocus()
-    Task {
-        try? await Task.sleep(for: .milliseconds(100))
-        let source = CGEventSource(stateID: .combinedSessionState)
-        let vKey: CGKeyCode = 0x09
-        for isDown in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: isDown)
-            event?.flags = .maskCommand
-            event?.post(tap: .cgAnnotatedSessionEventTap)
-        }
+    try? await Task.sleep(for: .milliseconds(100))
+    // A shortcut's modifiers still held would turn ⌘C into ⌥⌘C in apps that read the live key state; wait up to 1 s.
+    let modifiers: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand]
+    for _ in 0..<50 where !CGEventSource.flagsState(.combinedSessionState).isDisjoint(with: modifiers) {
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    let source = CGEventSource(stateID: .combinedSessionState)
+    for isDown in [true, false] {
+        let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: isDown)
+        event?.flags = .maskCommand
+        event?.post(tap: .cgAnnotatedSessionEventTap)
     }
 }
 
-private func openAccessibilitySettings() {
+func openAccessibilitySettings() {
     // Prompting also adds CocoNotch to the Accessibility list, so the user only has to switch it on.
     AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     if let accessibilitySettingsURL { NSWorkspace.shared.open(accessibilitySettingsURL) }
