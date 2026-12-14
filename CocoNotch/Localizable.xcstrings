@@ -8641,6 +8641,58 @@
         }
       }
     },
+    "Hide events without a Meet, Zoom or Teams link": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ereignisse ohne Meet-, Zoom- oder Teams-Link ausblenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar eventos sin enlace de Meet, Zoom o Teams"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer les événements sans lien Meet, Zoom ou Teams"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi eventi senza link Meet, Zoom o Teams"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meet、Zoom、Teamsのリンクがないイベントを非表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meet, Zoom 또는 Teams 링크가 없는 이벤트 숨기기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar eventos sem link do Meet, Zoom ou Teams"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏没有 Meet、Zoom 或 Teams 链接的事件"
+          }
+        }
+      }
+    },
     "Hide the notch while a video plays full screen": {
       "localizations": {
         "de": {

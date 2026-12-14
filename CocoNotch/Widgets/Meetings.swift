@@ -16,6 +16,7 @@ extension NotchWidget {
 
 private let hidesAllDayKey = "meetings.hidesAllDay"
 private let hidesDeclinedKey = "meetings.hidesDeclined"
+private let hidesWithoutLinkKey = "meetings.hidesWithoutLink"
 private let hiddenCalendarIDsKey = "meetings.hiddenCalendarIDs"
 /// Enough for the calendar icon and the first few letters of a title in a split notch.
 private let compactTitleMinWidth: CGFloat = 50
@@ -28,6 +29,7 @@ private let homeCountKey = "meetings.homeCount"
 private let agendaLimit = 3
 private let defaultHidesAllDay = true
 private let defaultHidesDeclined = true
+private let defaultHidesWithoutLink = false
 private let defaultHeadsUpMinutes = 10
 private let defaultShowsPastEvents = true
 private let defaultHeadsUpSticks = true
@@ -129,6 +131,7 @@ final class MeetingsStore {
             now: now,
             hidesAllDay: defaults.object(forKey: hidesAllDayKey) as? Bool ?? defaultHidesAllDay,
             hidesDeclined: defaults.object(forKey: hidesDeclinedKey) as? Bool ?? defaultHidesDeclined,
+            hidesWithoutLink: defaults.object(forKey: hidesWithoutLinkKey) as? Bool ?? defaultHidesWithoutLink,
             hiddenCalendarIDs: decodeIDSet(defaults.string(forKey: hiddenCalendarIDsKey) ?? "")
         )
         let leadMinutes = defaults.object(forKey: headsUpMinutesKey) as? Int ?? defaultHeadsUpMinutes
@@ -231,6 +234,7 @@ final class MeetingsStore {
 private struct MeetingsView: View {
     @AppStorage(hidesAllDayKey) private var hidesAllDay = defaultHidesAllDay
     @AppStorage(hidesDeclinedKey) private var hidesDeclined = defaultHidesDeclined
+    @AppStorage(hidesWithoutLinkKey) private var hidesWithoutLink = defaultHidesWithoutLink
     @AppStorage(hiddenCalendarIDsKey) private var storedHiddenCalendarIDs = ""
     @AppStorage(showsPastEventsKey) private var showsPastEvents = defaultShowsPastEvents
     private let store = MeetingsStore.shared
@@ -271,6 +275,7 @@ private struct MeetingsView: View {
                     showsPastEvents: showsPastEvents,
                     hidesAllDay: hidesAllDay,
                     hidesDeclined: hidesDeclined,
+                    hidesWithoutLink: hidesWithoutLink,
                     hiddenCalendarIDs: decodeIDSet(storedHiddenCalendarIDs)
                 ),
                 now: context.date,
@@ -395,6 +400,7 @@ private struct MeetingRow: View {
 private struct MeetingsSummary: View {
     @AppStorage(hidesAllDayKey) private var hidesAllDay = defaultHidesAllDay
     @AppStorage(hidesDeclinedKey) private var hidesDeclined = defaultHidesDeclined
+    @AppStorage(hidesWithoutLinkKey) private var hidesWithoutLink = defaultHidesWithoutLink
     @AppStorage(hiddenCalendarIDsKey) private var storedHiddenCalendarIDs = ""
     @AppStorage(homeCountKey) private var homeCount = defaultHomeCount
     private let store = MeetingsStore.shared
@@ -406,6 +412,7 @@ private struct MeetingsSummary: View {
                 now: context.date,
                 hidesAllDay: hidesAllDay,
                 hidesDeclined: hidesDeclined,
+                hidesWithoutLink: hidesWithoutLink,
                 hiddenCalendarIDs: decodeIDSet(storedHiddenCalendarIDs)
             )
             .prefix(homeCount)
@@ -575,6 +582,7 @@ private struct DayCell: View {
 private struct MeetingsSettings: View {
     @AppStorage(hidesAllDayKey) private var hidesAllDay = defaultHidesAllDay
     @AppStorage(hidesDeclinedKey) private var hidesDeclined = defaultHidesDeclined
+    @AppStorage(hidesWithoutLinkKey) private var hidesWithoutLink = defaultHidesWithoutLink
     @AppStorage(hiddenCalendarIDsKey) private var storedHiddenCalendarIDs = ""
     @AppStorage(headsUpMinutesKey) private var headsUpMinutes = defaultHeadsUpMinutes
     @AppStorage(showsPastEventsKey) private var showsPastEvents = defaultShowsPastEvents
@@ -587,6 +595,8 @@ private struct MeetingsSettings: View {
             Toggle("Show past events", isOn: $showsPastEvents)
             Toggle("Hide all-day events", isOn: $hidesAllDay)
             Toggle("Hide events I declined", isOn: $hidesDeclined)
+            Toggle("Hide events without a Meet, Zoom or Teams link", isOn: $hidesWithoutLink)
+                .onChange(of: hidesWithoutLink) { MeetingsStore.shared.updateHeadsUp() }
             Toggle("Show the next meeting in the closed notch when nothing else is", isOn: $showsNextMeeting)
                 .onChange(of: showsNextMeeting) { MeetingsStore.shared.updateHeadsUp() }
             Picker("Heads-up in the closed notch", selection: $headsUpMinutes) {
