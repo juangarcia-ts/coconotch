@@ -15,6 +15,10 @@ import Testing
             "https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=%7b%7d"
         ),
         (
+            nil, nil, "Join: https://teams.microsoft.com/meet/2345678901234?p=AbC123",
+            "https://teams.microsoft.com/meet/2345678901234?p=AbC123"
+        ),
+        (
             "https://meet.google.com/aaa-bbbb-ccc", nil, "https://zoom.us/j/999",
             "https://meet.google.com/aaa-bbbb-ccc"
         ),
@@ -42,6 +46,7 @@ func findsMeetingLink(url: String?, location: String?, notes: String?, expected:
         now: now,
         hidesAllDay: true,
         hidesDeclined: true,
+        hidesWithoutLink: false,
         hiddenCalendarIDs: ["work"]
     )
     #expect(upcoming.map(\.id) == ["now", "later"])
@@ -51,9 +56,30 @@ func findsMeetingLink(url: String?, location: String?, notes: String?, expected:
         now: now,
         hidesAllDay: false,
         hidesDeclined: false,
+        hidesWithoutLink: false,
         hiddenCalendarIDs: []
     )
     #expect(unfiltered.map(\.id) == ["allDay", "now", "declined", "hidden", "later"])
+}
+
+@Test(arguments: [(true, ["call"]), (false, ["call", "lunch"])])
+func hidesMeetingsWithoutLink(hidesWithoutLink: Bool, expected: [String]) {
+    let now = Date(timeIntervalSince1970: 10_000)
+    let meetings = [
+        Meeting(
+            id: "call", title: "Call", start: now + 60, end: now + 120,
+            link: URL(string: "https://meet.google.com/abc-defg-hij")),
+        Meeting(id: "lunch", title: "Lunch", start: now + 180, end: now + 240),
+    ]
+    let upcoming = getUpcomingMeetings(
+        meetings,
+        now: now,
+        hidesAllDay: true,
+        hidesDeclined: true,
+        hidesWithoutLink: hidesWithoutLink,
+        hiddenCalendarIDs: []
+    )
+    #expect(upcoming.map(\.id) == expected)
 }
 
 @Test func formatsCountdown() {
@@ -147,6 +173,7 @@ func getsAgendaMeetings(showsPastEvents: Bool, isPickedDay: Bool, expected: [Str
         showsPastEvents: showsPastEvents,
         hidesAllDay: true,
         hidesDeclined: true,
+        hidesWithoutLink: false,
         hiddenCalendarIDs: []
     )
     #expect(agendaMeetings.map(\.id) == expected)

@@ -34,7 +34,7 @@ public struct Meeting: Equatable, Identifiable, Sendable {
 /// Finds the first Google Meet, Zoom or Teams link, checking each text in order (event URL, location, notes).
 public func findMeetingLink(in texts: [String?]) -> URL? {
     let pattern =
-        #/https://(meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}|([\w-]+\.)?zoom\.us/(j|my)/[^\s<>"]+|teams\.microsoft\.com/l/meetup-join/[^\s<>"]+|teams\.live\.com/meet/[^\s<>"]+)/#
+        #/https://(meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}|([\w-]+\.)?zoom\.us/(j|my)/[^\s<>"]+|teams\.microsoft\.com/(l/meetup-join|meet)/[^\s<>"]+|teams\.live\.com/meet/[^\s<>"]+)/#
         .ignoresCase()
     for text in texts.compactMap({ $0 }) {
         if let match = text.firstMatch(of: pattern) {
@@ -50,6 +50,7 @@ public func getUpcomingMeetings(
     now: Date,
     hidesAllDay: Bool,
     hidesDeclined: Bool,
+    hidesWithoutLink: Bool,
     hiddenCalendarIDs: Set<String>
 ) -> [Meeting] {
     meetings
@@ -57,6 +58,7 @@ public func getUpcomingMeetings(
             meeting.end > now
                 && !(hidesAllDay && meeting.isAllDay)
                 && !(hidesDeclined && meeting.isDeclined)
+                && !(hidesWithoutLink && meeting.link == nil)
                 && !hiddenCalendarIDs.contains(meeting.calendarID)
         }
         .sorted { $0.start < $1.start }
@@ -129,6 +131,7 @@ public func getAgendaMeetings(
     showsPastEvents: Bool,
     hidesAllDay: Bool,
     hidesDeclined: Bool,
+    hidesWithoutLink: Bool,
     hiddenCalendarIDs: Set<String>
 ) -> [Meeting] {
     getUpcomingMeetings(
@@ -136,6 +139,7 @@ public func getAgendaMeetings(
         now: showsPastEvents || day != nil ? .distantPast : now,
         hidesAllDay: hidesAllDay,
         hidesDeclined: hidesDeclined,
+        hidesWithoutLink: hidesWithoutLink,
         hiddenCalendarIDs: hiddenCalendarIDs
     )
 }
